@@ -5,6 +5,7 @@
 [![Copyright](https://img.shields.io/badge/Copyright-%C2%A9%202026%20360Digital%2C%20Co.-black)](https://github.com/360DigitalCo)
 [![Windows](https://img.shields.io/badge/Windows-Supported-0078D6?logo=windows&logoColor=white)](#)
 [![Linux](https://img.shields.io/badge/Linux-Supported-FCC624?logo=linux&logoColor=black)](#)
+[![Terminal/CLI](https://img.shields.io/badge/Terminal%2FCLI-Supported-4EAA25?logo=gnubash&logoColor=white)](https://github.com/360DigitalCo/360-CLI)
 [![Web](https://img.shields.io/badge/Web-Supported-4285F4?logo=google-chrome&logoColor=white)](#)
 [![Android](https://img.shields.io/badge/Android-Supported-3DDC84?logo=android&logoColor=white)](#)
 [![Discord](https://img.shields.io/badge/Discord-Join%20the%20Community-5865F2?logo=discord&logoColor=white)](https://discord.gg/sgPPtYKRw)
