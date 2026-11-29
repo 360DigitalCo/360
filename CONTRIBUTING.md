@@ -8,6 +8,8 @@ First off, thank you for your interest in contributing to **360**! 🎉
 
 # Before You Start
 
+Before doing ANYTHING, please read: [AI Policy](https://github.com/360DigitalCo/360/blob/master/AI_POLICY.md) [Code of  Conduct](https://github.com/360DigitalCo/360/blob/master/CODE_OF_CONDUCT.md) & (you can skim this) [Editor Config](https://github.com/360DigitalCo/360/blob/master/.editorconfig)
+
 Before opening a Pull Request, please:
 
 * Search existing issues to avoid duplicate work.
