@@ -777,7 +777,7 @@ function draw(t){
   if(PV.v!==V){if(PV.g)SC.remove(PV.g);PV.v=V;PV.g=mkVeh(V.w,V.h,V.ht,V.c,{nm:V.n,st:VS[V.n]||"suv",arm:!AK[V.n]&&/Armored|Riot|humvee|interceptor|TIV|Dominator|Joker|Ranger|Sentinel|Warden|Juggernaut|Prototype/i.test(V.n),it:V.int,cmp:/Camper/.test(V.n)})}
   {const ks=up.join(",")+"|"+V.n;if(PV.ks!==ks||PV.kgOf!==PV.g){if(PV.kg&&PV.kgOf)PV.kgOf.remove(PV.kg);PV.kg=kitVis(V);PV.g.add(PV.kg);PV.ks=ks;PV.kgOf=PV.g}}
   PV.g.position.set(P.x,-(PV.g.userData.drop||1.2)*P.ap,P.y);PV.g.rotation.y=-P.h;drawCT(t);if(PV.g.userData.turret)PV.g.userData.turret.rotation.y=T.ph*.3;if(PV.g.userData.spk)for(const q of PV.g.userData.spk)q[0].position.y=q[1]+(1-P.ap)*q[2];if(PV.g.userData.flaps)for(const q of PV.g.userData.flaps)q[0].position.y=q[1]-q[2]*P.ap;
-  for(const n of NP){if(!n.g)n.g=n.icp?mkVeh(n.k.w,n.k.h,n.k.ht,n.k.c,{nm:n.k.n,st:VS[n.k.n]||"suv",arm:true,it:n.k.int}):mkVeh(n.k.w,n.k.h,n.k.ht,n.k.c,{st:VS[n.k.n]||"suv"});n.g.position.set(n.x,n.icp?-(n.g.userData.drop||1.2)*(n.ap||0):0,n.y);n.g.rotation.y=-n.h;if(n.icp){const ud=n.g.userData;if(ud.turret)ud.turret.rotation.y=T.ph*.3;if(ud.spk)for(const q of ud.spk)q[0].position.y=q[1]+(1-(n.ap||0))*q[2];if(ud.flaps)for(const q of ud.flaps)q[0].position.y=q[1]-q[2]*(n.ap||0)}n.g.visible=Math.hypot(n.x-F.x,n.y-F.y)<3500}
+  for(const n of NP){if(!n.g)n.g=n.icp?mkVeh(n.k.w,n.k.h,n.k.ht,n.k.c,{nm:n.k.n,st:VS[n.k.n]||"suv",arm:true,it:n.k.int}):mkVeh(n.k.w,n.k.h,n.k.ht,n.k.c,{st:VS[n.k.n]||"suv"});n.g.position.set(n.x,n.icp?-(n.g.userData.drop||1.2)*(n.ap||0):0,n.y);n.g.rotation.y=-n.h;if(n.icp){const ud=n.g.userData;if(ud.turret)ud.turret.rotation.y=T.ph*.3;if(ud.spk)for(const q of ud.spk)q[0].position.y=q[1]+(1-(n.ap||0))*q[2];if(ud.flaps)for(const q of ud.flaps)q[0].position.y=q[1]-q[2]*(n.ap||0)}n.g.visible=Math.hypot(n.x-F.x,n.y-F.y)<(LQ?1600:3500)}
   FG.visible=!!P.foot&&!MP.ride;if(P.foot)FG.position.set(P.foot.x,0,P.foot.y);
   if(SV.s!==S){if(SV.g)SC.remove(SV.g);SV.s=S;SV.g=S?mkVeh(SDIM[S.k][0],SDIM[S.k][1],SDIM[S.k][2],S.c,{st:SS[S.k],k:S.k}):null}
   RG.visible=!!(S&&S.dep);
@@ -811,7 +811,7 @@ function draw(t){
   if(flash>0){g.fillStyle="rgba(255,255,255,"+flash*.4+")";g.fillRect(0,0,W,H)}
 }
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
-  if(running){update(dt*DEV.ts);rideUpd();netUpd(dt);nwsTick(dt);updAudio();if(Math.random()<(wx=="thunderstorm"?.012:wx=="rain"?.003:.0006)){flash=1;setTimeout(thunder,300+Math.random()*1500)}flash=Math.max(0,flash-dt*3)}chVis();draw(t);if(!ms.hidden)drawMap();drawMini();if(!dp.hidden&&running)dr.textContent="Power "+T.p.toFixed(1)+"  EF"+ef()+"  Tornado "+Math.round(Math.hypot(T.x-P.x,T.y-P.y)/3)+" m  Life "+Math.round(T.life)+"s";requestAnimationFrame(loop)}
+  if(running){update(dt*DEV.ts);rideUpd();netUpd(dt);nwsTick(dt);updAudio();if(Math.random()<(wx=="thunderstorm"?.012:wx=="rain"?.003:.0006)){flash=1;setTimeout(thunder,300+Math.random()*1500)}flash=Math.max(0,flash-dt*3)}chVis();lqUpd(t,dt);draw(t);if(!ms.hidden)drawMap();if(!LQ||(lqE^=1))drawMini();if(!dp.hidden&&running)dr.textContent="Power "+T.p.toFixed(1)+"  EF"+ef()+"  Tornado "+Math.round(Math.hypot(T.x-P.x,T.y-P.y)/3)+" m  Life "+Math.round(T.life)+"s";requestAnimationFrame(loop)}
 /* road helpers: grid roads every 800 units starting at 200, two lanes, drive on the right */
 const RDL=c=>Math.max(200,Math.min(WS-600,Math.round((c-200)/800)*800+200));
 /* keep trees, houses, barns and towers off the grid roads (cars may stay) */
@@ -966,7 +966,7 @@ function chSend(){const tx=chI.value.trim().slice(0,160);chI.value="";if(!tx||!M
 chBtn.onclick=()=>{chOpen=!chOpen;if(chOpen)CHU[chTab]=0;chRender();chP.style.display=chOpen?"":"none"};
 chI.addEventListener("keydown",e=>{e.stopPropagation();if(e.key=="Enter"){chSend();chI.blur()}else if(e.key=="Escape")chI.blur()});chI.addEventListener("keyup",e=>e.stopPropagation());chI.addEventListener("focus",()=>{keys={}});chI.addEventListener("blur",()=>{keys={}});
 addEventListener("keydown",e=>{if(e.key=="Enter"&&running&&!garage&&!helpOpen&&MP.peer&&document.activeElement!==chI){chOpen=true;chTab="chat";CHU.chat=0;chRender();chP.style.display="";chI.focus();e.preventDefault();setTimeout(()=>{keys.enter=0},0)}});
-function chVis(){const on=running&&!garage;chBtn.style.display=on?"":"none";chP.style.display=on&&chOpen?"":"none";if(!on)chBn.style.display="none"}
+function chVis(){const on=running&&!garage;lqGame.style.display=on?"":"none";chBtn.style.display=on?"":"none";chP.style.display=on&&chOpen?"":"none";if(!on)chBn.style.display="none"}
 const NWS={ph:"",t:0,rt:30,maxEF:-1,em:{},upd:0,wxl:"clear"},EFW=["65-85","86-110","111-135","136-165","166-200","over 200"];
 function nwsNear(x,y){let b=TOWNS[0],bd=1e9;for(const t of TOWNS){const d=Math.hypot(t.x-x,t.y-y);if(d<bd){bd=d;b=t}}return[b,bd]}
 function nwsDir(dx,dy){return["N","NE","E","SE","S","SW","W","NW"][Math.round(((Math.atan2(dx,-dy)*180/Math.PI+360)%360)/45)%8]}
@@ -985,6 +985,20 @@ function nwsTick(dt){if(MP.peer&&!MP.host)return;NWS.t+=dt;if(NWS.t<1)return;con
  if(wx!==NWS.wxl){NWS.wxl=wx;if(wx=="hail")nwsPost("nws","SEVERE THUNDERSTORM WARNING: Damaging hail and wind reported. Seek sturdy shelter.","warn");else if(wx=="thunderstorm")nwsPost("nws","Severe thunderstorm advisory: frequent lightning and heavy rain.","info")}}
 function nwsEnd(why){if(MP.peer&&!MP.host)return;if(NWS.ph=="warn")nwsPost("nws",(/roped/.test(why||"")?"The tornado has roped out.":"The tornado has dissipated.")+" The tornado warning is cancelled.","info");NWS.ph=""}
 chRender();
+/* ---- Low quality mode for slower computers ---- */
+let LQ=false,lqT=0,lqE=0,lqAcc=0,lqN=0,lqPrev=0,lqHint=0;try{LQ=localStorage.getItem("twisted-lq")=="1"}catch(e){}
+const lqMenu=document.createElement("button"),lqGame=document.createElement("button");
+lqMenu.className=lqGame.className="tab";lqMenu.style.cssText="margin:10px auto 0;display:block";lqGame.style.cssText="position:fixed;left:140px;bottom:30px;z-index:7;padding:5px 12px;display:none";
+function lqLabel(){lqMenu.textContent=lqGame.textContent="Graphics: "+(LQ?"Low":"High")}
+function lqApply(){try{R3.setPixelRatio(LQ?.6:Math.min(devicePixelRatio,2));r3size()}catch(e){}
+ try{DL.castShadow=!LQ;SC.fog.near=LQ?500:700;SC.fog.far=LQ?3200:4200}catch(e){}
+ if(!LQ)for(const o of objs)if(!o.st&&o.m&&o.m.b)o.m.b.visible=true;
+ lqLabel();try{localStorage.setItem("twisted-lq",LQ?"1":"0")}catch(e){}}
+lqMenu.onclick=lqGame.onclick=()=>{LQ=!LQ;lqApply();if(typeof toast=="function")toast(LQ?"Low quality on: lower resolution, no shadows, shorter view distance":"High quality on")};
+mpBox.before(lqMenu);document.body.appendChild(lqGame);lqLabel();if(LQ)lqApply();
+function lqUpd(t,dt){
+ if(lqPrev&&running&&!LQ&&!lqHint){const raw=(t-lqPrev)/1000;if(raw<1){lqAcc+=raw;lqN++;if(lqAcc>=6){if(lqAcc/lqN>.055){lqHint=1;toast("Running slowly? Click the Graphics button to switch to Low quality")}lqAcc=0;lqN=0}}}lqPrev=t;
+ if(LQ&&running){lqT-=dt;if(lqT<=0){lqT=.4;const F0=P.foot||P;for(const o of objs){if(o.st||!o.m||!o.m.b)continue;const v=Math.hypot(o.x-F0.x,o.y-F0.y)<2200;if(o.m.b.visible!==v)o.m.b.visible=v}}}}
 let GV=null;
 function gvInit(){if(GV)return GV;
  const wrap=document.createElement("div");wrap.style.cssText="position:relative;margin:8px auto 12px;max-width:640px;height:min(44vh,340px);border:2px solid rgba(255,196,0,.5);border-radius:12px;overflow:hidden;background:linear-gradient(#2b3a4d,#0f161d)";
