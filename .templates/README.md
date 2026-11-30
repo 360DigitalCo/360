@@ -9,6 +9,22 @@ These are copy-ready starting points for pages that live in the 360 repository. 
 - `fullScreenTemplate.html` — a map, editor, game, canvas, or other tool whose main surface should use nearly the entire viewport.
 - `NAV_SNIPPET.html` — only the shared body chrome, for an existing page that already has its own `<head>` and script stack. New pages should usually start from one of the complete HTML templates instead.
 
+
+## Numbered component templates
+
+The numbered files are separate visual patterns found across the existing 360 platform. The number identifies a style family; it does not mean the later number is a newer or better version.
+
+| Component | Template 1 | Template 2 | Template 3 |
+|---|---|---|---|
+| Buttons | Ripple outline button | Gradient pill action | Compact app `.ui-btn` |
+| Confirmations | Type-to-confirm dialog | Compact yes/no app dialog | Single-action shared popup notice |
+| Dropdowns | Compact custom option menu | Account/profile popover | Form selector with selected state |
+| Loading | Full-screen spinner/progress | Inline app spinner | Mail-style shimmer skeleton |
+
+Use the matching numbered file in `.templates/` as the starting point. The unnumbered `buttonTemplate.html`, `confirmationTemplate.html`, `dropdownTemplate.html`, and `loadingTemplate.html` paths are retained as redirects to their Template 1 equivalents for existing links.
+
+The button and compact dialog patterns use the 360 app UI vocabulary where appropriate. Template 3 loading uses the existing `mail-skeleton` / `sk-line` shimmer pattern. The account dropdown and form selector follow the patterns already in the shared site CSS and report flow.
+
 ## Shared 360 shell
 
 The templates deliberately use the existing shared files:
