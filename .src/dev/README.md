@@ -1,0 +1,1 @@
+Hello, these are development folders. Please do not touch the current structure. Instead of having people all create PR's to one file, people will create PR's to files in the dev directory. The repo will not be copied, and instead any pages that want to be changed OR added will be added to this directory.
