@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>App name | 360</title>
+  <meta name="description" content="A short description of this 360 app."/>
+  <meta name="theme-color" content="#3b82f6"/>
+  <link rel="manifest" href="/manifest.json"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+
+  <link rel="stylesheet" href="/assets/css/main.css"/>
+  <link rel="stylesheet" href="/assets/css/wide.css"/>
+  <link rel="stylesheet" href="/assets/css/gallium.css"/>
+  <link rel="stylesheet" href="/assets/css/responsive.css"/>
+  <link rel="stylesheet" href="/assets/css/cursor.css"/>
+  <link rel="stylesheet" href="/assets/css/mobile-nav.css"/>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/js/360-settings.js"></script>
+
+  <style>
+    .app-template {
+      width: min(100% - 32px, 1240px);
+      margin: 0 auto;
+      padding: 78px 0 42px;
+    }
+    .app-template__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .app-template__identity { min-width: 0; }
+    .app-template__back {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--mut);
+      font-size: 12px;
+      text-decoration: none;
+      margin-bottom: 10px;
+    }
+    .app-template__back:hover { color: var(--a); }
+    .app-template__title {
+      color: var(--txt);
+      font-size: clamp(24px, 4vw, 32px);
+      letter-spacing: -.03em;
+      line-height: 1.15;
+    }
+    body.dark .app-template__title { color: var(--txtd); }
+    .app-template__subtitle { color: var(--mut); font-size: 13px; margin-top: 5px; }
+    body.dark .app-template__subtitle { color: var(--mutd); }
+    .app-template__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .app-template__button {
+      border: 1px solid var(--br);
+      border-radius: 9px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,.55);
+      color: var(--txt);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    body.dark .app-template__button { background: rgba(255,255,255,.06); color: var(--txtd); }
+    .app-template__button--primary {
+      background: linear-gradient(120deg, var(--a), var(--a2));
+      border-color: transparent;
+      color: #050816;
+    }
+    .app-template__workspace {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      min-height: min(680px, calc(100dvh - 190px));
+      overflow: hidden;
+      border: 1px solid var(--br);
+      border-radius: 18px;
+      background: rgba(255,255,255,.58);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 14px 40px rgba(15,23,42,.06);
+    }
+    body.dark .app-template__workspace { background: rgba(15,23,42,.68); box-shadow: 0 14px 40px rgba(0,0,0,.18); }
+    .app-template__rail {
+      padding: 18px 12px;
+      border-right: 1px solid var(--br);
+      background: rgba(148,163,184,.06);
+    }
+    .app-template__rail-label {
+      margin: 3px 8px 10px;
+      color: var(--mut);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    body.dark .app-template__rail-label { color: var(--mutd); }
+    .app-template__rail-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      margin-bottom: 4px;
+      border-radius: 9px;
+      color: var(--txt);
+      font-size: 13px;
+      text-decoration: none;
+    }
+    body.dark .app-template__rail-item { color: var(--txtd); }
+    .app-template__rail-item:hover { background: rgba(148,163,184,.13); }
+    .app-template__rail-item.active {
+      background: linear-gradient(120deg, var(--a), var(--a2));
+      color: #050816;
+      font-weight: 700;
+    }
+    .app-template__main { min-width: 0; padding: 24px; }
+    .app-template__main h2 { color: var(--txt); font-size: 17px; margin-bottom: 6px; }
+    body.dark .app-template__main h2 { color: var(--txtd); }
+    .app-template__hint { color: var(--mut); font-size: 13px; line-height: 1.6; }
+    body.dark .app-template__hint { color: var(--mutd); }
+    .app-template__panel {
+      margin-top: 18px;
+      padding: 18px;
+      border: 1px solid var(--br);
+      border-radius: 13px;
+      background: rgba(255,255,255,.56);
+    }
+    body.dark .app-template__panel { background: rgba(255,255,255,.035); }
+    .app-template__panel-title { color: var(--txt); font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+    body.dark .app-template__panel-title { color: var(--txtd); }
+    @media (max-width: 700px) {
+      .app-template { width: min(100% - 20px, 1240px); padding-top: 76px; }
+      .app-template__workspace { grid-template-columns: 1fr; min-height: 0; }
+      .app-template__rail { border-right: 0; border-bottom: 1px solid var(--br); display: flex; gap: 6px; overflow-x: auto; padding: 10px; }
+      .app-template__rail-label { display: none; }
+      .app-template__rail-item { flex: 0 0 auto; margin: 0; white-space: nowrap; }
+      .app-template__main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="cursor-dot" aria-hidden="true"></div>
+  <div class="cursor-trail" aria-hidden="true"></div>
+  <div class="cursor-crosshair" aria-hidden="true"></div>
+  <div class="cursor-blob" aria-hidden="true"></div>
+
+  <div class="auth-top-right">
+    <button class="auth-btn" id="signInBtn" type="button">Sign In</button>
+    <button class="auth-btn" id="signUpBtn" type="button">Sign Up</button>
+    <button class="auth-btn" id="signOutBtn" type="button" style="display:none;">Sign Out</button>
+  </div>
+  <button class="install-banner" id="installBtn" type="button" style="display:none;">Install 360</button>
+  <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-controls="sidebar">☰ Menu</button>
+  <aside class="sidebar" id="sidebar" aria-label="360 navigation"><span id="sidebar-slot"></span></aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="settings-panel" id="settingsPanel" aria-label="Appearance settings">
+    <h3>Appearance</h3>
+    <div class="settings-label">Theme</div>
+    <div class="theme-swatches">
+      <div class="theme-option"><button class="swatch" data-theme="ocean" type="button" aria-label="Ocean theme"></button><span>Ocean</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="midnight" type="button" aria-label="Midnight theme"></button><span>Midnight</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="sunset" type="button" aria-label="Sunset theme"></button><span>Sunset</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="mint" type="button" aria-label="Mint theme"></button><span>Mint</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="neon" type="button" aria-label="Neon theme"></button><span>Neon</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="mono" type="button" aria-label="Mono theme"></button><span>Mono</span></div>
+    </div>
+    <div class="settings-label" style="margin-top:20px;">Mode</div>
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;"><span style="font-size:14px;">Dark mode</span><input id="darkToggle" type="checkbox"/></label>
+    <h3 style="margin-top:20px;">Cursor</h3>
+    <div class="settings-label">Style</div>
+    <div class="cursor-options">
+      <div class="cursor-option active" data-cursor="default"><div class="cursor-preview preview-default"></div>Default</div>
+      <div class="cursor-option" data-cursor="dot"><div class="cursor-preview preview-dot"></div>Dot</div>
+      <div class="cursor-option" data-cursor="ring"><div class="cursor-preview preview-ring"></div>Ring</div>
+      <div class="cursor-option" data-cursor="crosshair"><div class="cursor-preview preview-crosshair"></div>Crosshair</div>
+      <div class="cursor-option" data-cursor="blob"><div class="cursor-preview preview-blob"></div>Blob</div>
+      <div class="cursor-option" data-cursor="system"><div class="cursor-preview preview-system"></div>System</div>
+    </div>
+    <div class="cursor-color-row"><label for="cursorColorPicker">Cursor color</label><input id="cursorColorPicker" type="color" value="#3b82f6"/><button id="cursorColorReset" type="button">Reset</button></div>
+    <h3 style="margin-top:20px;">Background</h3>
+    <div class="settings-box">
+      <div class="settings-label">Background image</div>
+      <input accept="image/*" class="settings-input" id="bgUpload" type="file"/>
+      <input class="settings-input" id="bgUrlInput" placeholder="Paste image URL…" type="url"/>
+      <button class="settings-btn" id="bgUrlBtn" type="button">Apply URL</button>
+      <button class="settings-btn" id="bgResetBtn" type="button">Reset background</button>
+    </div>
+    <h3 style="margin-top:25px;">Legal</h3>
+    <a class="legal-link" href="/privacypolicy">🔒 Privacy Policy</a>
+    <a class="legal-link" href="/tos">📜 Terms of Service</a>
+    <h3 style="margin-top:25px;">About</h3>
+    <details class="about-dropdown"><summary>ℹ️ What is 360?</summary><p>360 is a digital workspace with search, communication, productivity, and web tools in one place.</p></details>
+  </div>
+
+  <!-- Replace this sample workspace with the app's real interface. -->
+  <main class="app-template">
+    <header class="app-template__top">
+      <div class="app-template__identity">
+        <a class="app-template__back" href="/apps">← All apps</a>
+        <h1 class="app-template__title">App name</h1>
+        <p class="app-template__subtitle">A short description of what this app does.</p>
+      </div>
+      <div class="app-template__actions">
+        <a class="app-template__button" href="/apps">Close</a>
+        <button class="app-template__button app-template__button--primary" type="button">Primary action</button>
+      </div>
+    </header>
+
+    <section class="app-template__workspace" aria-label="App workspace">
+      <nav class="app-template__rail" aria-label="App sections">
+        <div class="app-template__rail-label">Workspace</div>
+        <a class="app-template__rail-item active" href="#overview">Overview</a>
+        <a class="app-template__rail-item" href="#section-one">Section one</a>
+        <a class="app-template__rail-item" href="#section-two">Section two</a>
+      </nav>
+      <div class="app-template__main" id="overview">
+        <h2>Workspace</h2>
+        <p class="app-template__hint">Build the app's main interface here. Keep app-specific layout styles scoped under <code>.app-template</code> and use the shared 360 theme variables.</p>
+        <section class="app-template__panel" id="section-one">
+          <div class="app-template__panel-title">Main panel</div>
+          <p class="app-template__hint">Replace this panel with your app's actual content and controls.</p>
+        </section>
+        <section class="app-template__panel" id="section-two">
+          <div class="app-template__panel-title">Secondary panel</div>
+          <p class="app-template__hint">This workspace responds to the selected 360 theme, dark mode, and 360 Wide / Gallium settings.</p>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="/assets/js/main.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/auth-fix.js"></script>
+  <script src="/assets/js/wide.js"></script>
+  <script src="/assets/js/gallium.js"></script>
+  <script src="/assets/js/cookie.js"></script>
+  <script src="/assets/js/cursor.js"></script>
+  <!-- <script src="/assets/js/my-app.js"></script> -->
+  <script src="/assets/js/mobile-nav.js"></script>
+</body>
+</html>

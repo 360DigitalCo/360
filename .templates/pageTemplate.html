@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Page title | 360</title>
+  <meta name="description" content="A short description of this 360 page."/>
+  <meta name="theme-color" content="#3b82f6"/>
+  <link rel="manifest" href="/manifest.json"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+
+  <!-- 360 global theme. Keep this order so later modes can layer over main.css. -->
+  <link rel="stylesheet" href="/assets/css/main.css"/>
+  <link rel="stylesheet" href="/assets/css/wide.css"/>
+  <link rel="stylesheet" href="/assets/css/gallium.css"/>
+  <link rel="stylesheet" href="/assets/css/responsive.css"/>
+  <link rel="stylesheet" href="/assets/css/cursor.css"/>
+  <link rel="stylesheet" href="/assets/css/mobile-nav.css"/>
+
+  <!-- main.js uses the global Supabase client. Settings360 must exist before main.js runs. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/js/360-settings.js"></script>
+
+  <style>
+    .page-template {
+      width: min(100% - 32px, 1080px);
+      margin: 0 auto;
+      padding: 82px 0 56px;
+    }
+    .page-template__header { margin-bottom: 26px; }
+    .page-template__eyebrow {
+      color: var(--a);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .page-template__title {
+      color: var(--txt);
+      font-size: clamp(28px, 5vw, 40px);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+      font-weight: 700;
+    }
+    body.dark .page-template__title { color: var(--txtd); }
+    .page-template__description {
+      max-width: 680px;
+      margin-top: 10px;
+      color: var(--mut);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+    body.dark .page-template__description { color: var(--mutd); }
+    .page-template__grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .page-template__card {
+      grid-column: span 6;
+      min-width: 0;
+      padding: 20px;
+      border: 1px solid var(--br);
+      border-radius: 16px;
+      background: rgba(255,255,255,.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(15,23,42,.045);
+    }
+    body.dark .page-template__card {
+      background: rgba(15,23,42,.72);
+      box-shadow: 0 8px 24px rgba(0,0,0,.16);
+    }
+    .page-template__card h2 {
+      color: var(--txt);
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    body.dark .page-template__card h2 { color: var(--txtd); }
+    .page-template__card p {
+      color: var(--mut);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    body.dark .page-template__card p { color: var(--mutd); }
+    .page-template__button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+      padding: 9px 15px;
+      border: 0;
+      border-radius: 9px;
+      background: linear-gradient(120deg, var(--a), var(--a2));
+      color: #050816;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .page-template__button:hover { filter: brightness(1.05); }
+    @media (max-width: 640px) {
+      .page-template { width: min(100% - 24px, 1080px); padding-top: 76px; }
+      .page-template__card { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Shared 360 controls and settings. main.js fills the sidebar slot. -->
+  <div class="cursor-dot" aria-hidden="true"></div>
+  <div class="cursor-trail" aria-hidden="true"></div>
+  <div class="cursor-crosshair" aria-hidden="true"></div>
+  <div class="cursor-blob" aria-hidden="true"></div>
+
+  <div class="auth-top-right">
+    <button class="auth-btn" id="signInBtn" type="button">Sign In</button>
+    <button class="auth-btn" id="signUpBtn" type="button">Sign Up</button>
+    <button class="auth-btn" id="signOutBtn" type="button" style="display:none;">Sign Out</button>
+  </div>
+  <button class="install-banner" id="installBtn" type="button" style="display:none;">Install 360</button>
+  <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-controls="sidebar">☰ Menu</button>
+  <aside class="sidebar" id="sidebar" aria-label="360 navigation">
+    <span id="sidebar-slot"></span>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="settings-panel" id="settingsPanel" aria-label="Appearance settings">
+    <h3>Appearance</h3>
+    <div class="settings-label">Theme</div>
+    <div class="theme-swatches">
+      <div class="theme-option"><button class="swatch" data-theme="ocean" type="button" aria-label="Ocean theme"></button><span>Ocean</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="midnight" type="button" aria-label="Midnight theme"></button><span>Midnight</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="sunset" type="button" aria-label="Sunset theme"></button><span>Sunset</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="mint" type="button" aria-label="Mint theme"></button><span>Mint</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="neon" type="button" aria-label="Neon theme"></button><span>Neon</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="mono" type="button" aria-label="Mono theme"></button><span>Mono</span></div>
+    </div>
+    <div class="settings-label" style="margin-top:20px;">Mode</div>
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+      <span style="font-size:14px;">Dark mode</span>
+      <input id="darkToggle" type="checkbox"/>
+    </label>
+    <h3 style="margin-top:20px;">Cursor</h3>
+    <div class="settings-label">Style</div>
+    <div class="cursor-options">
+      <div class="cursor-option active" data-cursor="default"><div class="cursor-preview preview-default"></div>Default</div>
+      <div class="cursor-option" data-cursor="dot"><div class="cursor-preview preview-dot"></div>Dot</div>
+      <div class="cursor-option" data-cursor="ring"><div class="cursor-preview preview-ring"></div>Ring</div>
+      <div class="cursor-option" data-cursor="crosshair"><div class="cursor-preview preview-crosshair"></div>Crosshair</div>
+      <div class="cursor-option" data-cursor="blob"><div class="cursor-preview preview-blob"></div>Blob</div>
+      <div class="cursor-option" data-cursor="system"><div class="cursor-preview preview-system"></div>System</div>
+    </div>
+    <div class="cursor-color-row">
+      <label for="cursorColorPicker">Cursor color</label>
+      <input id="cursorColorPicker" type="color" value="#3b82f6"/>
+      <button id="cursorColorReset" type="button">Reset</button>
+    </div>
+    <h3 style="margin-top:20px;">Background</h3>
+    <div class="settings-box">
+      <div class="settings-label">Background image</div>
+      <input accept="image/*" class="settings-input" id="bgUpload" type="file"/>
+      <input class="settings-input" id="bgUrlInput" placeholder="Paste image URL…" type="url"/>
+      <button class="settings-btn" id="bgUrlBtn" type="button">Apply URL</button>
+      <button class="settings-btn" id="bgResetBtn" type="button">Reset background</button>
+    </div>
+    <h3 style="margin-top:25px;">Legal</h3>
+    <a class="legal-link" href="/privacypolicy">🔒 Privacy Policy</a>
+    <a class="legal-link" href="/tos">📜 Terms of Service</a>
+    <h3 style="margin-top:25px;">About</h3>
+    <details class="about-dropdown">
+      <summary>ℹ️ What is 360?</summary>
+      <p>360 is a digital workspace with search, communication, productivity, and web tools in one place.</p>
+    </details>
+  </div>
+
+  <!-- Replace this example content with the page's real UI. -->
+  <main class="page-template">
+    <header class="page-template__header">
+      <div class="page-template__eyebrow">360 / Page category</div>
+      <h1 class="page-template__title">Page title</h1>
+      <p class="page-template__description">A short explanation of what this page does and what visitors can do here.</p>
+    </header>
+
+    <section class="page-template__grid" aria-label="Page content">
+      <article class="page-template__card">
+        <h2>First section</h2>
+        <p>Replace this card with the primary content for your page. The panel follows the active 360 theme and responds to dark mode.</p>
+      </article>
+      <article class="page-template__card">
+        <h2>Second section</h2>
+        <p>Use the shared colors and spacing, and keep page-specific selectors under the page root class.</p>
+        <a class="page-template__button" href="/apps">Browse apps</a>
+      </article>
+    </section>
+  </main>
+
+  <!-- Shared scripts. main.js injects the sidebar and creates supabaseClient. -->
+  <script src="/assets/js/main.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/auth-fix.js"></script>
+  <script src="/assets/js/wide.js"></script>
+  <script src="/assets/js/gallium.js"></script>
+  <script src="/assets/js/cookie.js"></script>
+  <script src="/assets/js/cursor.js"></script>
+
+  <!-- Add the page's own script here, after the shared scripts. -->
+  <!-- <script src="/assets/js/my-page.js"></script> -->
+
+  <script src="/assets/js/mobile-nav.js"></script>
+</body>
+</html>

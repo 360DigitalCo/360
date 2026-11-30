@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Tool name | 360</title>
+  <meta name="description" content="A short description of this 360 tool."/>
+  <meta name="theme-color" content="#3b82f6"/>
+  <link rel="manifest" href="/manifest.json"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+
+  <link rel="stylesheet" href="/assets/css/main.css"/>
+  <link rel="stylesheet" href="/assets/css/wide.css"/>
+  <link rel="stylesheet" href="/assets/css/gallium.css"/>
+  <link rel="stylesheet" href="/assets/css/responsive.css"/>
+  <link rel="stylesheet" href="/assets/css/cursor.css"/>
+  <link rel="stylesheet" href="/assets/css/mobile-nav.css"/>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/js/360-settings.js"></script>
+
+  <style>
+    .fullscreen-template {
+      min-height: 100dvh;
+      padding: 70px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .fullscreen-template__bar {
+      width: min(100%, 1500px);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .fullscreen-template__identity { min-width: 0; }
+    .fullscreen-template__title { color: var(--txt); font-size: 18px; font-weight: 700; }
+    body.dark .fullscreen-template__title { color: var(--txtd); }
+    .fullscreen-template__subtitle { color: var(--mut); font-size: 11px; margin-top: 2px; }
+    body.dark .fullscreen-template__subtitle { color: var(--mutd); }
+    .fullscreen-template__tools { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .fullscreen-template__tool {
+      padding: 7px 11px;
+      border: 1px solid var(--br);
+      border-radius: 8px;
+      background: rgba(255,255,255,.72);
+      color: var(--txt);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    body.dark .fullscreen-template__tool { background: rgba(15,23,42,.8); color: var(--txtd); }
+    .fullscreen-template__tool--primary { border-color: transparent; background: linear-gradient(120deg, var(--a), var(--a2)); color: #050816; font-weight: 700; }
+    .fullscreen-template__stage {
+      width: min(100%, 1500px);
+      min-height: 0;
+      flex: 1;
+      margin: 0 auto;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--br);
+      border-radius: 16px;
+      background: rgba(255,255,255,.55);
+      box-shadow: 0 12px 40px rgba(15,23,42,.07);
+    }
+    body.dark .fullscreen-template__stage { background: rgba(15,23,42,.72); box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+    .fullscreen-template__canvas { display: block; width: 100%; height: 100%; min-height: 420px; }
+    .fullscreen-template__overlay {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      max-width: min(360px, calc(100% - 28px));
+      padding: 10px 13px;
+      border: 1px solid var(--br);
+      border-radius: 10px;
+      background: rgba(255,255,255,.88);
+      color: var(--txt);
+      font-size: 12px;
+      backdrop-filter: blur(12px);
+    }
+    body.dark .fullscreen-template__overlay { background: rgba(5,8,18,.88); color: var(--txtd); }
+    @media (max-width: 600px) {
+      .fullscreen-template { padding: 68px 8px 8px; gap: 8px; }
+      .fullscreen-template__stage { border-radius: 11px; }
+      .fullscreen-template__canvas { min-height: 360px; }
+      .fullscreen-template__subtitle { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="cursor-dot" aria-hidden="true"></div>
+  <div class="cursor-trail" aria-hidden="true"></div>
+  <div class="cursor-crosshair" aria-hidden="true"></div>
+  <div class="cursor-blob" aria-hidden="true"></div>
+
+  <div class="auth-top-right">
+    <button class="auth-btn" id="signInBtn" type="button">Sign In</button>
+    <button class="auth-btn" id="signUpBtn" type="button">Sign Up</button>
+    <button class="auth-btn" id="signOutBtn" type="button" style="display:none;">Sign Out</button>
+  </div>
+  <button class="install-banner" id="installBtn" type="button" style="display:none;">Install 360</button>
+  <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-controls="sidebar">☰ Menu</button>
+  <aside class="sidebar" id="sidebar" aria-label="360 navigation"><span id="sidebar-slot"></span></aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="settings-panel" id="settingsPanel" aria-label="Appearance settings">
+    <h3>Appearance</h3>
+    <div class="settings-label">Theme</div>
+    <div class="theme-swatches">
+      <div class="theme-option"><button class="swatch" data-theme="ocean" type="button" aria-label="Ocean theme"></button><span>Ocean</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="midnight" type="button" aria-label="Midnight theme"></button><span>Midnight</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="sunset" type="button" aria-label="Sunset theme"></button><span>Sunset</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="mint" type="button" aria-label="Mint theme"></button><span>Mint</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="neon" type="button" aria-label="Neon theme"></button><span>Neon</span></div>
+      <div class="theme-option"><button class="swatch" data-theme="mono" type="button" aria-label="Mono theme"></button><span>Mono</span></div>
+    </div>
+    <div class="settings-label" style="margin-top:20px;">Mode</div>
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;"><span style="font-size:14px;">Dark mode</span><input id="darkToggle" type="checkbox"/></label>
+    <h3 style="margin-top:20px;">Cursor</h3>
+    <div class="settings-label">Style</div>
+    <div class="cursor-options">
+      <div class="cursor-option active" data-cursor="default"><div class="cursor-preview preview-default"></div>Default</div>
+      <div class="cursor-option" data-cursor="dot"><div class="cursor-preview preview-dot"></div>Dot</div>
+      <div class="cursor-option" data-cursor="ring"><div class="cursor-preview preview-ring"></div>Ring</div>
+      <div class="cursor-option" data-cursor="crosshair"><div class="cursor-preview preview-crosshair"></div>Crosshair</div>
+      <div class="cursor-option" data-cursor="blob"><div class="cursor-preview preview-blob"></div>Blob</div>
+      <div class="cursor-option" data-cursor="system"><div class="cursor-preview preview-system"></div>System</div>
+    </div>
+    <div class="cursor-color-row"><label for="cursorColorPicker">Cursor color</label><input id="cursorColorPicker" type="color" value="#3b82f6"/><button id="cursorColorReset" type="button">Reset</button></div>
+    <h3 style="margin-top:20px;">Background</h3>
+    <div class="settings-box">
+      <div class="settings-label">Background image</div>
+      <input accept="image/*" class="settings-input" id="bgUpload" type="file"/>
+      <input class="settings-input" id="bgUrlInput" placeholder="Paste image URL…" type="url"/>
+      <button class="settings-btn" id="bgUrlBtn" type="button">Apply URL</button>
+      <button class="settings-btn" id="bgResetBtn" type="button">Reset background</button>
+    </div>
+    <h3 style="margin-top:25px;">Legal</h3>
+    <a class="legal-link" href="/privacypolicy">🔒 Privacy Policy</a>
+    <a class="legal-link" href="/tos">📜 Terms of Service</a>
+    <h3 style="margin-top:25px;">About</h3>
+    <details class="about-dropdown"><summary>ℹ️ What is 360?</summary><p>360 is a digital workspace with search, communication, productivity, and web tools in one place.</p></details>
+  </div>
+
+  <!-- Replace the sample canvas/stage with your map, editor, game, or tool. -->
+  <main class="fullscreen-template">
+    <header class="fullscreen-template__bar">
+      <div class="fullscreen-template__identity">
+        <h1 class="fullscreen-template__title">Tool name</h1>
+        <p class="fullscreen-template__subtitle">A short description of this full-screen tool.</p>
+      </div>
+      <div class="fullscreen-template__tools">
+        <button class="fullscreen-template__tool" type="button">Secondary</button>
+        <button class="fullscreen-template__tool fullscreen-template__tool--primary" type="button">Primary action</button>
+      </div>
+    </header>
+    <section class="fullscreen-template__stage" aria-label="Tool workspace">
+      <canvas class="fullscreen-template__canvas" id="toolCanvas" aria-label="Interactive workspace"></canvas>
+      <div class="fullscreen-template__overlay">Place floating status, instructions, or compact controls here.</div>
+    </section>
+  </main>
+
+  <script src="/assets/js/main.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/auth-fix.js"></script>
+  <script src="/assets/js/wide.js"></script>
+  <script src="/assets/js/gallium.js"></script>
+  <script src="/assets/js/cookie.js"></script>
+  <script src="/assets/js/cursor.js"></script>
+  <!-- Load rendering libraries (Three.js, Leaflet, etc.) before your own tool script. -->
+  <!-- <script src="/assets/js/my-tool.js"></script> -->
+  <script src="/assets/js/mobile-nav.js"></script>
+</body>
+</html>
