@@ -5,192 +5,355 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PAGE TITLE | 360 Docs</title>
   <meta name="description" content="Documentation for 360.">
+  <!--
+    360 docs template.
+    Layout follows Mintlify: top bar, left navigation, a narrow reading column and an "On this page" rail.
+    Surfaces follow Modrinth: soft rounded cards, filled chips and pill states.
+    Colours, font and radii come from 360 (see DESIGN-RULES.md). No Google fonts, no emoji, icons are inline SVG.
+    Class names from the old template (.code, .inline-code, .endpoint, .method, .url, .badge, .note, .muted)
+    still work, so pages built from the old one keep rendering.
+  -->
   <style>
+    @font-face {
+      font-family: "DidactGothic";
+      src: url("/assets/DidactGothic-Regular.ttf") format("truetype");
+      font-display: swap;
+    }
+
     :root {
       --bg: #ffffff;
-      --sidebar: #fafafa;
-      --border: #e5e7eb;
-      --text: #111827;
-      --muted: #6b7280;
-      --green: #3ecf8e;
+      --surface: #f6f7f9;          /* cards, code, sidebar hover */
+      --surface-2: #eceef2;        /* pressed, chips */
+      --border: #e4e7ec;
+      --text: #0f1626;
+      --text-2: #3d4659;
+      --muted: #6a7385;
+      --accent: #2563eb;           /* 360 blue, darkened a little so it passes on white */
+      --accent-2: #06b6d4;         /* 360 cyan, used for the dot and small marks only */
+      --accent-soft: rgba(37, 99, 235, .10);
+      --ok: #15803d;   --ok-soft: rgba(21, 128, 61, .10);
+      --warn: #b45309; --warn-soft: rgba(180, 83, 9, .11);
+      --bad: #b91c1c;  --bad-soft: rgba(185, 28, 28, .09);
+      --code-bg: #f6f7f9;
+      --shadow: 0 1px 2px rgba(15, 22, 38, .05);
+      --r-card: 16px;
+      --r-ctl: 12px;
+      --r-chip: 999px;
+      --top-h: 60px;
+      --font: "DidactGothic", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color-scheme: light;
     }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #050509;
+        --surface: #0d111c;
+        --surface-2: #161c2b;
+        --border: #1e2535;
+        --text: #eef1f7;
+        --text-2: #c3cad9;
+        --muted: #8b95aa;
+        --accent: #6ea0ff;
+        --accent-soft: rgba(110, 160, 255, .14);
+        --ok: #4ade80;   --ok-soft: rgba(74, 222, 128, .12);
+        --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, .12);
+        --bad: #f87171;  --bad-soft: rgba(248, 113, 113, .12);
+        --code-bg: #0a0e18;
+        --shadow: none;
+        color-scheme: dark;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #050509; --surface: #0d111c; --surface-2: #161c2b; --border: #1e2535;
+      --text: #eef1f7; --text-2: #c3cad9; --muted: #8b95aa;
+      --accent: #6ea0ff; --accent-soft: rgba(110, 160, 255, .14);
+      --ok: #4ade80;   --ok-soft: rgba(74, 222, 128, .12);
+      --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, .12);
+      --bad: #f87171;  --bad-soft: rgba(248, 113, 113, .12);
+      --code-bg: #0a0e18; --shadow: none;
+      color-scheme: dark;
+    }
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top-h) + 24px); }
     body {
-      font-family: Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      font-family: var(--font);
+      font-size: 16px;
       color: var(--text);
       background: var(--bg);
+      -webkit-font-smoothing: antialiased;
     }
+    h1, h2, h3, strong, th { font-weight: 600; font-synthesis-weight: auto; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    svg { display: block; flex: none; }
+    .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ---------- top bar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      height: var(--top-h);
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .topbar-in {
+      max-width: 1320px; height: 100%; margin: 0 auto; padding: 0 24px;
+      display: flex; align-items: center; gap: 20px;
+    }
+    .logo { font-size: 20px; font-weight: 600; color: var(--text); text-decoration: none; letter-spacing: -.01em; }
+    .logo span { color: var(--accent-2); }
+    .search {
+      flex: 0 1 380px; margin-left: 12px; height: 38px; padding: 0 14px;
+      display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--border); border-radius: var(--r-chip);
+      background: var(--surface); color: var(--muted); cursor: text;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .search input {
+      flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none;
+      font: inherit; font-size: 14px; color: var(--text);
+    }
+    .search input::placeholder { color: var(--muted); }
+    .search kbd {
+      padding: 1px 7px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); font: 12px var(--mono); color: var(--muted);
+    }
+    .top-links { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+    .top-links a {
+      height: 36px; padding: 0 14px; display: inline-flex; align-items: center;
+      border-radius: var(--r-chip); color: var(--text-2); font-size: 14px; text-decoration: none;
+      transition: background .15s, color .15s;
+    }
+    .top-links a:hover { background: var(--surface); color: var(--text); }
+    .top-links a.primary { background: var(--text); color: var(--bg); }
+    .top-links a.primary:hover { opacity: .88; background: var(--text); }
+    .theme-btn {
+      width: 36px; height: 36px; display: grid; place-items: center;
+      border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer;
+      transition: background .15s;
+    }
+    .theme-btn:hover { background: var(--surface); }
+
+    /* ---------- three columns ---------- */
     .wrapper {
-      max-width: 1200px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: 240px 1fr;
+      max-width: 1320px; margin: 0 auto; padding: 0 24px;
+      display: grid; grid-template-columns: 250px minmax(0, 1fr) 210px; gap: 48px;
     }
     .sidebar {
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      border-right: 1px solid var(--border);
-      background: var(--sidebar);
-      padding: 32px 24px;
+      position: sticky; top: var(--top-h); align-self: start;
+      height: calc(100vh - var(--top-h)); overflow-y: auto;
+      padding: 28px 0 32px;
     }
-    .logo {
-      margin-bottom: 28px;
-      font-size: 20px;
-      font-weight: 700;
+    .sidebar nav { display: flex; flex-direction: column; gap: 2px; }
+    .nav-label {
+      margin: 20px 12px 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
     }
-    .logo span { color: var(--green); }
-    .sidebar nav { display: flex; flex-direction: column; gap: 10px; }
+    .nav-label:first-child { margin-top: 0; }
     .sidebar a {
-      color: #4b5563;
-      font-size: 14px;
-      text-decoration: none;
-      transition: color .15s ease;
+      height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 10px;
+      border-radius: var(--r-ctl); color: var(--text-2); font-size: 15px; text-decoration: none;
+      transition: background .15s, color .15s;
     }
-    .sidebar a:hover,
-    .sidebar a.active { color: #111827; }
-    .sidebar a.active { font-weight: 600; }
-    main { max-width: 900px; padding: 48px; }
-    h1 {
-      margin-bottom: 8px;
-      font-size: 42px;
-      line-height: 1.1;
-      letter-spacing: -1px;
+    .sidebar a:hover { background: var(--surface); color: var(--text); }
+    .sidebar a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .sidebar a[hidden] { display: none; }
+
+    main { min-width: 0; max-width: 760px; padding: 40px 0 72px; }
+    .crumbs { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; color: var(--muted); }
+    .crumbs a { color: inherit; text-decoration: none; }
+    .crumbs a:hover { color: var(--text); }
+    .crumbs .ico { width: 14px; height: 14px; }
+    h1 { margin-bottom: 10px; font-size: 38px; line-height: 1.12; letter-spacing: -.02em; }
+    .subtitle { margin-bottom: 40px; color: var(--muted); font-size: 18px; line-height: 1.55; }
+    section { margin-bottom: 52px; }
+    h2 { margin-bottom: 14px; font-size: 25px; line-height: 1.25; letter-spacing: -.01em; }
+    h3 { margin: 28px 0 10px; font-size: 18px; }
+    p { margin-bottom: 16px; color: var(--text-2); line-height: 1.7; }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; color: var(--text-2); }
+    li { margin: 8px 0; line-height: 1.65; padding-left: 4px; }
+    li::marker { color: var(--muted); }
+    hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+
+    /* ---------- cards (Modrinth) ---------- */
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 20px 0; }
+    .card {
+      display: flex; flex-direction: column; gap: 8px; padding: 18px 20px;
+      border: 1px solid var(--border); border-radius: var(--r-card);
+      background: var(--surface); box-shadow: var(--shadow);
+      color: inherit; text-decoration: none;
+      transition: border-color .15s, transform .15s;
     }
-    .subtitle {
-      margin-bottom: 48px;
-      color: var(--muted);
-      line-height: 1.6;
+    a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .card .tile {
+      width: 38px; height: 38px; display: grid; place-items: center;
+      border-radius: 12px; background: var(--accent-soft); color: var(--accent);
     }
-    section {
-      margin-bottom: 56px;
-      scroll-margin-top: 24px;
+    .card strong { font-size: 16px; color: var(--text); }
+    .card span { color: var(--muted); font-size: 14px; line-height: 1.55; }
+
+    /* ---------- callouts (Mintlify) ---------- */
+    .note, .callout {
+      display: flex; gap: 12px; margin: 20px 0; padding: 14px 18px;
+      border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+      border-radius: var(--r-card); background: var(--accent-soft); color: var(--text-2);
     }
-    h2 { margin-bottom: 16px; font-size: 24px; }
-    h3 { margin: 24px 0 10px; font-size: 17px; }
-    p { margin-bottom: 16px; line-height: 1.7; }
-    ul { padding-left: 20px; }
-    li { margin: 8px 0; line-height: 1.6; }
-    a { color: inherit; }
-    table { width: 100%; margin-top: 16px; border-collapse: collapse; }
-    th, td {
-      padding: 12px;
-      border: 1px solid var(--border);
-      text-align: left;
-      vertical-align: top;
+    .note > .ico, .callout > .ico { margin-top: 2px; color: var(--accent); }
+    .note strong, .callout strong { display: block; margin-bottom: 2px; color: var(--text); }
+    .note p, .callout p { margin: 0; color: inherit; }
+    .callout--tip  { background: var(--ok-soft);   border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+    .callout--tip > .ico  { color: var(--ok); }
+    .callout--warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 32%, transparent); }
+    .callout--warn > .ico { color: var(--warn); }
+    .callout--danger { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+    .callout--danger > .ico { color: var(--bad); }
+
+    /* ---------- code ---------- */
+    .code, pre.code {
+      margin: 18px 0; padding: 16px 18px; overflow: auto;
+      border: 1px solid var(--border); border-radius: var(--r-ctl);
+      background: var(--code-bg); color: var(--text);
+      font: 14px/1.65 var(--mono); white-space: pre; tab-size: 2;
     }
-    th { background: #fafafa; }
-    .code {
-      margin: 16px 0;
-      padding: 18px;
-      overflow: auto;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fafafa;
-      font-family: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-      font-size: 14px;
-      line-height: 1.6;
-      white-space: pre;
+    .codeblock { margin: 18px 0; border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--code-bg); overflow: hidden; }
+    .codeblock-head {
+      height: 40px; padding: 0 8px 0 16px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); color: var(--muted); font: 13px var(--mono);
     }
+    .codeblock .code { margin: 0; border: 0; border-radius: 0; }
+    .copy {
+      height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px;
+      border: 0; border-radius: var(--r-chip); background: none; color: var(--muted);
+      font: 13px var(--font); cursor: pointer; transition: background .15s, color .15s;
+    }
+    .copy:hover { background: var(--surface-2); color: var(--text); }
+    .copy .ico { width: 14px; height: 14px; }
     .inline-code {
-      padding: 2px 6px;
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      background: #fafafa;
-      font-family: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-      font-size: 13px;
+      padding: 2px 7px; border: 1px solid var(--border); border-radius: 7px;
+      background: var(--surface); color: var(--text); font: 13.5px var(--mono);
     }
+
+    /* ---------- tables ---------- */
+    .table-wrap { margin: 18px 0; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-ctl); }
+    table { width: 100%; border-collapse: collapse; margin: 0; }
+    .table-wrap table { margin: 0; }
+    main > section > table { margin: 18px 0; border: 1px solid var(--border); border-radius: var(--r-ctl); border-collapse: separate; border-spacing: 0; overflow: hidden; }
+    th, td { padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; font-size: 15px; color: var(--text-2); }
+    th { background: var(--surface); color: var(--text); font-size: 13px; letter-spacing: .03em; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+
+    /* ---------- API bits ---------- */
     .endpoint {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 18px 0;
-      padding: 14px 16px;
-      overflow: auto;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fafafa;
+      display: flex; align-items: center; gap: 12px; margin: 18px 0; padding: 12px 16px; overflow: auto;
+      border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--surface);
     }
     .method {
-      color: #166534;
-      font-weight: 700;
-      font-family: ui-monospace,SFMono-Regular,Menlo,monospace;
+      padding: 2px 10px; border-radius: var(--r-chip); background: var(--ok-soft); color: var(--ok);
+      font: 600 12px var(--mono); letter-spacing: .04em;
     }
-    .url {
-      color: #374151;
-      font-family: ui-monospace,SFMono-Regular,Menlo,monospace;
-      white-space: nowrap;
-    }
+    .method--post { background: var(--accent-soft); color: var(--accent); }
+    .method--delete { background: var(--bad-soft); color: var(--bad); }
+    .url { color: var(--text-2); font: 14px var(--mono); white-space: nowrap; }
     .badge {
-      display: inline-block;
-      padding: 3px 7px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: #fff;
-      font-family: ui-monospace,SFMono-Regular,Menlo,monospace;
-      font-size: 12px;
+      display: inline-block; padding: 2px 10px; border-radius: var(--r-chip);
+      background: var(--surface-2); color: var(--text-2); font: 12px var(--mono);
     }
-    .note {
-      margin: 18px 0;
-      padding: 12px 16px;
-      border-left: 3px solid var(--green);
-      background: #fafafa;
-    }
-    .note strong { display: block; margin-bottom: 4px; }
-    .note p { margin: 0; }
     .muted { color: var(--muted); }
-    footer {
-      margin-top: 64px;
-      padding-top: 24px;
-      border-top: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 14px;
+
+    /* ---------- previous / next ---------- */
+    .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 56px; }
+    .pager a {
+      display: flex; flex-direction: column; gap: 4px; padding: 16px 20px;
+      border: 1px solid var(--border); border-radius: var(--r-card);
+      color: var(--text); text-decoration: none; transition: border-color .15s;
     }
-    @media (max-width: 900px) {
-      .wrapper { display: block; }
-      .sidebar {
-        position: relative;
-        height: auto;
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-        padding: 24px;
-      }
-      .sidebar nav {
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: 8px 16px;
-      }
-      main {
-        max-width: none;
-        padding: 32px 24px;
-      }
-      h1 { font-size: 36px; }
+    .pager a:hover { border-color: var(--accent); }
+    .pager small { color: var(--muted); font-size: 13px; }
+    .pager a:last-child { text-align: right; }
+
+    footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
+
+    /* ---------- on this page ---------- */
+    .toc { position: sticky; top: var(--top-h); align-self: start; padding: 40px 0 32px; font-size: 14px; }
+    .toc b { display: block; margin-bottom: 10px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .toc a {
+      display: block; padding: 5px 0 5px 14px; border-left: 2px solid var(--border);
+      color: var(--muted); text-decoration: none; transition: color .15s, border-color .15s;
+    }
+    .toc a:hover { color: var(--text); }
+    .toc a.active { border-left-color: var(--accent); color: var(--accent); }
+
+    /* ---------- smaller screens ---------- */
+    @media (max-width: 1100px) {
+      .wrapper { grid-template-columns: 230px minmax(0, 1fr); }
+      .toc { display: none; }
+    }
+    @media (max-width: 800px) {
+      .topbar-in { padding: 0 16px; gap: 10px; }
+      .search { margin-left: 0; flex: 1 1 auto; }
+      .search kbd, .top-links a { display: none; }
+      .wrapper { display: block; padding: 0 16px; }
+      .sidebar { position: static; height: auto; padding: 16px 0 0; overflow: visible; }
+      .sidebar nav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+      .nav-label { display: none; }
+      .sidebar a { height: 34px; border: 1px solid var(--border); border-radius: var(--r-chip); font-size: 14px; }
+      main { padding: 24px 0 56px; }
+      h1 { font-size: 32px; }
+      .cards, .pager { grid-template-columns: 1fr; }
     }
     @media (max-width: 520px) {
-      main { padding: 24px 18px; }
-      h1 { font-size: 32px; }
-      .endpoint { align-items: flex-start; flex-direction: column; }
+      .endpoint { align-items: flex-start; flex-direction: column; gap: 6px; }
+      h1 { font-size: 28px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; scroll-behavior: auto !important; }
     }
   </style>
 <link rel="stylesheet" href="/assets/css/mobile-nav.css">
 </head>
 <body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="logo" href="/docs/">360<span>.</span>docs</a>
+      <label class="search">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="filter" type="search" placeholder="Search the docs" autocomplete="off" aria-label="Search the docs">
+        <kbd>/</kbd>
+      </label>
+      <div class="top-links">
+        <a href="../api.html">API</a>
+        <a href="https://github.com/360DigitalCo/360">GitHub</a>
+        <button class="theme-btn" id="theme" type="button" aria-label="Switch light or dark">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        </button>
+        <a class="primary" href="/">Open 360</a>
+      </div>
+    </div>
+  </header>
+
   <div class="wrapper">
     <aside class="sidebar">
-      <div class="logo">360<span>.</span>docs</div>
-      <nav>
+      <nav id="nav">
+        <div class="nav-label">Start here</div>
         <a href="#overview" class="active">Overview</a>
-        <a href="#getting-started">Getting Started</a>
+        <a href="#getting-started">Getting started</a>
+        <div class="nav-label">Guides</div>
         <a href="#features">Features</a>
         <a href="#usage">Usage</a>
         <a href="#examples">Examples</a>
+        <div class="nav-label">Reference</div>
         <a href="../api.html">API</a>
         <a href="../supabase-integration.html">Supabase</a>
       </nav>
     </aside>
 
     <main>
+      <div class="crumbs">
+        <a href="/docs/">Docs</a>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        <span>Section</span>
+      </div>
       <h1>Page Title</h1>
       <p class="subtitle">A short description of what this documentation page covers.</p>
 
@@ -200,16 +363,54 @@
           Describe the feature, application, API, or system here. Keep the
           opening section focused on what it does and why someone would use it.
         </p>
+        <div class="cards">
+          <a class="card" href="#getting-started">
+            <span class="tile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            <strong>Getting started</strong>
+            <span>Setup and requirements, in about five minutes.</span>
+          </a>
+          <a class="card" href="#examples">
+            <span class="tile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></span>
+            <strong>Examples</strong>
+            <span>Copy a working example and change it.</span>
+          </a>
+        </div>
       </section>
 
       <section id="getting-started">
-        <h2>Getting Started</h2>
+        <h2>Getting started</h2>
         <p>Explain the basic setup and requirements.</p>
         <div class="note">
-          <strong>Note</strong>
-          <p>Important information can go here.</p>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          <div>
+            <strong>Note</strong>
+            <p>Important information can go here.</p>
+          </div>
         </div>
-        <div class="code">example command --flag value</div>
+        <div class="callout callout--tip">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+          <div>
+            <strong>Tip</strong>
+            <p>Use a tip for something that saves the reader time.</p>
+          </div>
+        </div>
+        <div class="callout callout--warn">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19L12 4zM12 10v4M12 17h.01"/></svg>
+          <div>
+            <strong>Warning</strong>
+            <p>Use a warning when something can go wrong or cannot be undone.</p>
+          </div>
+        </div>
+        <div class="codeblock">
+          <div class="codeblock-head">
+            <span>Terminal</span>
+            <button class="copy" type="button">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              <span>Copy</span>
+            </button>
+          </div>
+          <div class="code">example command --flag value</div>
+        </div>
       </section>
 
       <section id="features">
@@ -224,59 +425,117 @@
 
       <section id="usage">
         <h2>Usage</h2>
-        <h3>Basic Usage</h3>
+        <h3>Basic usage</h3>
         <p>Explain how the feature is normally used.</p>
         <p>
           Example value:
           <span class="inline-code">example</span>
         </p>
-        <div class="code">const example = {
+        <div class="codeblock">
+          <div class="codeblock-head">
+            <span>example.js</span>
+            <button class="copy" type="button">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              <span>Copy</span>
+            </button>
+          </div>
+          <div class="code">const example = {
   enabled: true,
   value: "example"
 };</div>
+        </div>
       </section>
 
       <section id="examples">
         <h2>Examples</h2>
         <p>Add more complete examples here.</p>
-        <table>
-          <tr>
-            <th>Option</th>
-            <th>Type</th>
-            <th>Description</th>
-          </tr>
-          <tr>
-            <td>enabled</td>
-            <td><span class="badge">boolean</span></td>
-            <td>Enables the feature.</td>
-          </tr>
-          <tr>
-            <td>value</td>
-            <td><span class="badge">string</span></td>
-            <td>Value used by the feature.</td>
-          </tr>
-        </table>
+        <div class="endpoint">
+          <span class="method">GET</span>
+          <span class="url">/api/example</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <tr>
+              <th>Option</th>
+              <th>Type</th>
+              <th>Description</th>
+            </tr>
+            <tr>
+              <td><span class="inline-code">enabled</span></td>
+              <td><span class="badge">boolean</span></td>
+              <td>Enables the feature.</td>
+            </tr>
+            <tr>
+              <td><span class="inline-code">value</span></td>
+              <td><span class="badge">string</span></td>
+              <td>Value used by the feature.</td>
+            </tr>
+          </table>
+        </div>
       </section>
+
+      <nav class="pager" aria-label="Previous and next">
+        <a href="#overview"><small>Previous</small><span>Overview</span></a>
+        <a href="../api.html"><small>Next</small><span>API</span></a>
+      </nav>
 
       <footer>360 documentation</footer>
     </main>
+
+    <aside class="toc" aria-label="On this page">
+      <b>On this page</b>
+      <div id="toc"></div>
+    </aside>
   </div>
 
   <script>
-    const links = [...document.querySelectorAll(".sidebar a[href^='#']")];
+    // "On this page" rail, built from the h2 headings.
     const sections = [...document.querySelectorAll("main section[id]")];
+    const toc = document.getElementById("toc");
+    sections.forEach(s => {
+      const a = document.createElement("a");
+      a.href = "#" + s.id;
+      a.textContent = s.querySelector("h2").textContent;
+      toc.appendChild(a);
+    });
 
+    // Highlight the section being read, in both the left nav and the rail.
+    const links = [...document.querySelectorAll(".sidebar a[href^='#'], .toc a")];
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
         if (!entry.isIntersecting) return;
-        links.forEach(link => link.classList.toggle(
-          "active",
-          link.getAttribute("href") === `#${entry.target.id}`
-        ));
+        links.forEach(link => link.classList.toggle("active", link.getAttribute("href") === "#" + entry.target.id));
       });
     }, { rootMargin: "-18% 0px -70% 0px" });
+    sections.forEach(s => observer.observe(s));
 
-    sections.forEach(section => observer.observe(section));
+    // Filter the left nav while typing. "/" jumps to the field.
+    const filter = document.getElementById("filter");
+    filter.addEventListener("input", () => {
+      const q = filter.value.trim().toLowerCase();
+      document.querySelectorAll("#nav a").forEach(a => { a.hidden = q && !a.textContent.toLowerCase().includes(q); });
+    });
+    addEventListener("keydown", e => {
+      if (e.key === "/" && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); filter.focus(); }
+    });
+
+    // Copy buttons.
+    document.querySelectorAll(".copy").forEach(btn => btn.addEventListener("click", () => {
+      const code = btn.closest(".codeblock").querySelector(".code").textContent;
+      navigator.clipboard && navigator.clipboard.writeText(code);
+      const label = btn.querySelector("span");
+      label.textContent = "Copied";
+      setTimeout(() => { label.textContent = "Copy"; }, 1400);
+    }));
+
+    // Light / dark switch. Follows the system until the reader picks one.
+    const root = document.documentElement;
+    try { const saved = localStorage.getItem("360-docs-theme"); if (saved) root.dataset.theme = saved; } catch (e) {}
+    document.getElementById("theme").addEventListener("click", () => {
+      const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      root.dataset.theme = dark ? "light" : "dark";
+      try { localStorage.setItem("360-docs-theme", root.dataset.theme); } catch (e) {}
+    });
   </script>
 <script src="/assets/js/mobile-nav.js" defer></script>
 </body>
