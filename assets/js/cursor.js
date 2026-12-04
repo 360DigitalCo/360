@@ -755,13 +755,17 @@
       }
 
       if (slideValue) {
-        slideValue.textContent =
-          settings.slide + ' ms';
+        const value = settings.slide + ' ms';
+        if (slideValue.textContent !== value) {
+          slideValue.textContent = value;
+        }
       }
 
       if (blinkValue) {
-        blinkValue.textContent =
-          settings.blink + ' ms';
+        const value = settings.blink + ' ms';
+        if (blinkValue.textContent !== value) {
+          blinkValue.textContent = value;
+        }
       }
 
       if (caret) {
@@ -1110,10 +1114,29 @@
       }
     );
 
-    const observer =
-      new MutationObserver(
-        bindControls
+    const controlSelector = [
+      '#smoothTypingCursorToggle',
+      '#smoothTypingSlide',
+      '#smoothTypingBlink',
+      '#smoothTypingColor',
+      '#smoothTypingReset',
+      '#smoothTypingSlideValue',
+      '#smoothTypingBlinkValue'
+    ].join(',');
+
+    const observer = new MutationObserver(mutations => {
+      const controlsAdded = mutations.some(mutation =>
+        Array.from(mutation.addedNodes).some(node =>
+          node.nodeType === 1 &&
+          (
+            node.matches(controlSelector) ||
+            node.querySelector(controlSelector)
+          )
+        )
       );
+
+      if (controlsAdded) bindControls();
+    });
 
     observer.observe(body, {
       childList: true,
