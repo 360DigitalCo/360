@@ -3,7 +3,7 @@
       ____    __   ___  
      |___ \  / /  / _ \ 
        __) |/ /_ | | | |
-      |__ <| '_ \| | | |   tufff 😭😭😭
+      |__ <| '_ \| | | |
       ___) | (_) | |_| |
      |____/ \___/ \___/ 
    ============================================================ */
@@ -29,13 +29,6 @@ const version = "3.6.2";
     }
   } catch (e) {}
 })();
-
-//EDIT THE FOLLOWING TO CHANGE THE POPUP SETTINGS!
-const popupConfig = {
-  enabled: true,
-  title: "&l&c360 Announcement",
-  body: "&tWelcome to 360 V.3.6.0! &aEnjoy the new updates and customize your experience in Settings."
-};
 
 /* Helper function to safely escape HTML special characters */
 function escapeHtml(value) {
@@ -439,32 +432,41 @@ window.alert = function(message) {
   });
 };
 
-/* Checks title changes in popupConfig and activates popup once per title change */
-function checkAndShowAnnouncement() {
-  if (typeof popupConfig === "undefined" || !popupConfig || !popupConfig.enabled) {
-    // When popup is false, store just a space
-    localStorage.setItem(POPUP_TITLE_STORAGE_KEY, " ");
-    return;
-  }
+/* Announcement: reads site_meta row key='announcement' (title = title column,
+   body = value column, enabled = boolean). Fires the popup when the title OR
+   message differs from what's stored in localStorage. */
+const POPUP_BODY_STORAGE_KEY = "360_popup_last_body";
+async function checkAndShowAnnouncement() {
+  try {
+    const { data, error } = await supabaseClient
+      .from("site_meta")
+      .select("title, value, enabled")
+      .eq("key", "announcement")
+      .maybeSingle();
+    if (error || !data) return;
 
-  const currentTitle = popupConfig.title || "";
-  const lastStoredTitle = localStorage.getItem(POPUP_TITLE_STORAGE_KEY);
+    if (!data.enabled) {
+      // Disabled: store just a space (same as before)
+      localStorage.setItem(POPUP_TITLE_STORAGE_KEY, " ");
+      localStorage.setItem(POPUP_BODY_STORAGE_KEY, " ");
+      return;
+    }
 
-  // If a title change is detected (or popup hasn't been shown for this title yet)
-  if (lastStoredTitle !== currentTitle) {
-    showCustomPopup({
-      title: currentTitle,
-      body: popupConfig.body || "",
-      buttonText: "Close"
-    });
-    // Store the newly activated title
-    localStorage.setItem(POPUP_TITLE_STORAGE_KEY, currentTitle);
-  }
+    const currentTitle = data.title || "";
+    const currentBody = data.value || "";
+    const lastTitle = localStorage.getItem(POPUP_TITLE_STORAGE_KEY);
+    const lastBody = localStorage.getItem(POPUP_BODY_STORAGE_KEY);
+
+    if (lastTitle !== currentTitle || lastBody !== currentBody) {
+      showCustomPopup({ title: currentTitle, body: currentBody, buttonText: "Close" });
+      localStorage.setItem(POPUP_TITLE_STORAGE_KEY, currentTitle);
+      localStorage.setItem(POPUP_BODY_STORAGE_KEY, currentBody);
+    }
+  } catch {}
 }
 
 // Initialize on page load
 function initMinecraftFormatting() {
-  checkAndShowAnnouncement();
   applyMinecraftFormattingToDom(document.body);
   setupMcInputs(document);
   initMinecraftFormattingObserver();
@@ -554,16 +556,20 @@ function getPinnedAppsPosition() {
 }
 
 const SIDEBAR_NAV_ITEMS = [
-  { label: "Home",           href: "/" },
-  { label: "Weather",        href: "/weather" },
-  { label: "Translator",     href: "/translator" },
-  { label: "Stocks",         href: "/stocks" },
-  { label: "URL Shortener",  href: "/url-shortener" },
-  { label: "Chat (Age Restricted)",           href: "/chat" },
-  { label: "News",           href: "/news" },
-    { label: "AI",             href: "/ai" },
-  { label: "Apps",           href: "/apps" },
-  { label: "Games",          href: "/games" }
+  { label: "Home", href: "/" },
+  { label: "Weather", href: "/weather" },
+  { label: "Translator", href: "/translator" },
+  { label: "Stocks", href: "/stocks" },
+  { label: "URL Shortener", href: "/url-shortener" },
+  { label: "Chat (Age Restricted)", href: "/chat" },
+  { label: "News", href: "/news" },
+  { label: "AI", href: "/ai" },
+  { label: "Library", href: "/library.html" },
+  { label: "Plugins", href: "/plugins.html" },
+  { label: "Health", href: "/health.html" },
+  { label: "Scholar", href: "/scholar.html" },
+  { label: "Apps", href: "/apps" },
+  { label: "Games", href: "/games" }
 ];
 
 function renderSidebar() {
@@ -716,14 +722,20 @@ async function purgeCacheAndReload() {
     }
   } catch {}
 
-  // 3. That's it — only the browser's Cache Storage (and any service
-  //    worker owning it) is purged. localStorage, sessionStorage, and
-  //    cookies are never touched by this function.
+  // 3. Force-refresh the HTTP cache for this page and every script/stylesheet
+  //    it uses (cache:"reload" bypasses and overwrites the cached copy).
+  //    localStorage, sessionStorage and cookies are never touched.
+  try {
+    const urls = new Set([window.location.href]);
+    document.querySelectorAll("script[src], link[rel~='stylesheet'][href]").forEach(el => {
+      const u = new URL(el.src || el.href, window.location.href);
+      if (u.origin === window.location.origin) urls.add(u.href);
+    });
+    await Promise.all([...urls].map(u => fetch(u, { cache: "reload" }).catch(() => {})));
+  } catch {}
 
-  // 4. Hard reload, bypassing bfcache/HTTP cache where possible
-  const url = new URL(window.location.href);
-  url.searchParams.set("_v", Date.now().toString());
-  window.location.replace(url.toString());
+  // 4. Reload
+  window.location.reload();
 }
 
 function showUpdatePopup(remoteVersion) {
@@ -731,11 +743,15 @@ function showUpdatePopup(remoteVersion) {
     title: "&l&a360 Update Available",
     body: `&rA new version &e(${escapeHtml(remoteVersion)})&r is available — you're on &c${escapeHtml(version)}&r. Update now to get the latest fixes and features?`,
     buttonText: "Update Now",
-    onClose: () => {
-      // "Update Now" is the only button, so closing IS the confirmation.
-      purgeCacheAndReload();
-    }
   });
+  const updateBtn = document.getElementById("customModalOkBtn");
+  const modalEl = document.getElementById("custom-popup-modal");
+  if (modalEl) modalEl.onclick = null; // backdrop click must not trigger an update
+  if (updateBtn) updateBtn.onclick = () => {
+    updateBtn.disabled = true;
+    updateBtn.textContent = "Updating...";
+    purgeCacheAndReload();
+  };
 
   // Add a lightweight "Later" link under the popup card, if the modal exists.
   const card = document.querySelector("#custom-popup-modal .custom-modal-card .custom-modal-actions");
@@ -777,11 +793,11 @@ async function checkSiteVersion() {
   try {
     const { data, error } = await supabaseClient
       .from("site_meta")
-      .select("value")
+      .select("value, enabled")
       .eq("key", "version")
       .maybeSingle();
 
-    if (error || !data || !data.value) return;
+    if (error || !data || !data.value || !data.enabled) return;
 
     const remoteVersion = String(data.value).trim();
 
@@ -1136,6 +1152,7 @@ async function updateAuthUI() {
 // Run on load
 updateAuthUI();
 checkSiteVersion();
+checkAndShowAnnouncement();
 
 // React to auth state changes (e.g. OAuth redirect)
 supabaseClient.auth.onAuthStateChange((event, session) => {
