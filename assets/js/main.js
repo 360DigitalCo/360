@@ -704,8 +704,32 @@ window.settings360Ready = typeof Settings360 !== "undefined"
    localStorage, sessionStorage, and cookies are never touched.
    ============================================================ */
 const VERSION_UPDATING_FLAG_KEY = "360_version_updating";
+const VERSION_UPDATE_ATTEMPTED_KEY = "360_version_update_attempted";
 const VERSION_UPDATE_RELOAD_PARAM = "__360_version_reload";
 let cachePurgeInProgress = false;
+
+function getVersionUpdateAttempt() {
+  try {
+    const value = localStorage.getItem(VERSION_UPDATE_ATTEMPTED_KEY);
+    if (value) return value;
+  } catch {}
+
+  try {
+    return sessionStorage.getItem(VERSION_UPDATE_ATTEMPTED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setVersionUpdateAttempt(remoteVersion) {
+  try { localStorage.setItem(VERSION_UPDATE_ATTEMPTED_KEY, remoteVersion); } catch {}
+  try { sessionStorage.setItem(VERSION_UPDATE_ATTEMPTED_KEY, remoteVersion); } catch {}
+}
+
+function clearVersionUpdateAttempt() {
+  try { localStorage.removeItem(VERSION_UPDATE_ATTEMPTED_KEY); } catch {}
+  try { sessionStorage.removeItem(VERSION_UPDATE_ATTEMPTED_KEY); } catch {}
+}
 
 function consumeVersionUpdateFlag() {
   let flagged = false;
@@ -715,12 +739,16 @@ function consumeVersionUpdateFlag() {
     if (flagged) sessionStorage.removeItem(VERSION_UPDATING_FLAG_KEY);
   } catch {}
 
-  const url = new URL(window.location.href);
-  if (url.searchParams.get(VERSION_UPDATE_RELOAD_PARAM) === "1") {
-    url.searchParams.delete(VERSION_UPDATE_RELOAD_PARAM);
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-    flagged = true;
-  }
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(VERSION_UPDATE_RELOAD_PARAM) === "1") {
+      url.searchParams.delete(VERSION_UPDATE_RELOAD_PARAM);
+      try {
+        window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      } catch {}
+      flagged = true;
+    }
+  } catch {}
 
   return flagged;
 }
@@ -741,10 +769,11 @@ function compareVersions(a, b) {
 
 /* Wipes everything reasonably considered "local cache" for this
    origin, then hard-reloads straight from the server. */
-async function purgeCacheAndReload() {
+async function purgeCacheAndReload(remoteVersion) {
   if (cachePurgeInProgress) return;
   cachePurgeInProgress = true;
 
+  if (remoteVersion) setVersionUpdateAttempt(remoteVersion);
   try { sessionStorage.setItem(VERSION_UPDATING_FLAG_KEY, "1"); } catch {}
 
   // 1. Cache Storage (PWA/service-worker caches)
@@ -793,7 +822,7 @@ function showUpdatePopup(remoteVersion) {
   if (updateBtn) updateBtn.onclick = () => {
     updateBtn.disabled = true;
     updateBtn.textContent = "Updating...";
-    purgeCacheAndReload();
+    purgeCacheAndReload(remoteVersion);
   };
 
   // Add a lightweight "Later" link under the popup card, if the modal exists.
@@ -814,10 +843,7 @@ function showUpdatePopup(remoteVersion) {
     laterBtn.style.cursor = "pointer";
     laterBtn.onclick = e => {
       e.stopPropagation();
-      // No snoozing/dismissal is persisted anywhere (no storage, no
-      // cookies) — the popup will simply reappear on the next load or
-      // redirect, since checkSiteVersion() re-queries site_meta fresh
-      // every time and there's nothing here to make it skip that check.
+      // Dismiss this prompt for the current page only.
       document.getElementById("custom-popup-modal").style.display = "none";
     };
     card.appendChild(laterBtn);
@@ -839,10 +865,19 @@ async function checkSiteVersion() {
     if (error || !data || !data.value || !data.enabled) return;
 
     const remoteVersion = String(data.value).trim();
+    const versionGap = compareVersions(remoteVersion, version);
 
-    if (compareVersions(remoteVersion, version) > 0) {
-      showUpdatePopup(remoteVersion);
+    if (versionGap <= 0) {
+      clearVersionUpdateAttempt();
+      return;
     }
+
+    // Once an update has been attempted for this exact remote version,
+    // don't reopen the prompt on every reload while a stale document is
+    // still being served. A newer remote version can still prompt normally.
+    if (getVersionUpdateAttempt() === remoteVersion) return;
+
+    showUpdatePopup(remoteVersion);
   } catch {
     // Network/table issues shouldn't break the page — fail silently.
   }
