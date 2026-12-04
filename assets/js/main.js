@@ -638,6 +638,7 @@ const supabaseClient = supabase.createClient(
   "https://wiswfpfsjiowtrdyqpxy.supabase.co",
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indpc3dmcGZzamlvd3RyZHlxcHh5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzMzg4OTcsImV4cCI6MjA4MzkxNDg5N30.z_4FtM2c8UwgrRlafPYjolQuod4IoHQats95XHio1zM"
 );
+window.supabaseClient = supabaseClient;
 
 // Load emoji → SVG renderer on all non-chat pages
 (function(){
@@ -647,47 +648,52 @@ const supabaseClient = supabase.createClient(
   document.head.appendChild(s);
 })();
 
-/* Sync all platform preferences to the user's account.
-   Settings360 intercepts localStorage reads/writes for known keys
-   automatically — no per-page changes needed anywhere else. */
-if (typeof Settings360 !== "undefined") {
-  Settings360.init(supabaseClient).then(() => {
-    /* Re-apply theme/dark/bg/bold after remote values land, since
-       main.js runs those init paths before auth resolves. */
-    const theme = Settings360.get("theme");
-    if (theme) {
-      document.body.classList.forEach(c => { if (c.startsWith("theme-")) document.body.classList.remove(c); });
-      document.body.classList.add("theme-" + theme);
-      const swatch = document.querySelector(`.swatch[data-theme="${theme}"]`);
-      if (swatch) { document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active")); swatch.classList.add("active"); }
-    }
-    const dark = Settings360.get("darkMode");
-    if (typeof dark === "boolean") {
-      document.body.classList.toggle("dark", dark);
-      const dt = document.getElementById("darkToggle");
-      if (dt) dt.checked = dark;
-    }
-    const bg = Settings360.get("customBG");
-    if (bg && !document.body.style.backgroundImage) {
-      document.body.style.backgroundImage     = `url('${bg}')`;
-      document.body.style.backgroundSize      = "cover";
-      document.body.style.backgroundPosition  = "center";
-      document.body.style.backgroundAttachment= "fixed";
-    }
-    const bold = Settings360.get("boldFont");
-    if (bold === true) document.body.classList.add("bold-font");
-    const wide = Settings360.get("wideMode");
-    if (typeof wide === "boolean" && window.WideMode) {
-      if (wide && !window.WideMode.isOn) window.WideMode.enable();
-      else if (!wide && window.WideMode.isOn) window.WideMode.disable();
-    }
-    const gallium = Settings360.get("galliumMode");
-    if (typeof gallium === "boolean" && window.GalliumMode) {
-      if (gallium && !window.GalliumMode.isOn) window.GalliumMode.enable();
-      else if (!gallium && window.GalliumMode.isOn) window.GalliumMode.disable();
-    }
-  });
-}
+/* Initialize shared preferences once. Pages that need to wait for the
+   remote settings (for example, settings.html after Wide/Gallium load)
+   can await window.settings360Ready instead of registering another
+   auth listener by calling Settings360.init() a second time. */
+window.settings360Ready = typeof Settings360 !== "undefined"
+  ? Settings360.init(supabaseClient).then(() => {
+      /* Re-apply theme/dark/bg/bold after remote values land, since
+         main.js runs those init paths before auth resolves. */
+      const theme = Settings360.get("theme");
+      if (theme) {
+        document.body.classList.forEach(c => { if (c.startsWith("theme-")) document.body.classList.remove(c); });
+        document.body.classList.add("theme-" + theme);
+        const swatch = document.querySelector(`.swatch[data-theme="${theme}"]`);
+        if (swatch) { document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active")); swatch.classList.add("active"); }
+      }
+      const dark = Settings360.get("darkMode");
+      if (typeof dark === "boolean") {
+        document.body.classList.toggle("dark", dark);
+        const dt = document.getElementById("darkToggle");
+        if (dt) dt.checked = dark;
+      }
+      const bg = Settings360.get("customBG");
+      if (bg && !document.body.style.backgroundImage) {
+        document.body.style.backgroundImage      = `url('${bg}')`;
+        document.body.style.backgroundSize       = "cover";
+        document.body.style.backgroundPosition   = "center";
+        document.body.style.backgroundAttachment = "fixed";
+      }
+      const bold = Settings360.get("boldFont");
+      if (bold === true) document.body.classList.add("bold-font");
+      const wide = Settings360.get("wideMode");
+      if (typeof wide === "boolean" && window.WideMode) {
+        if (wide && !window.WideMode.isOn) window.WideMode.enable();
+        else if (!wide && window.WideMode.isOn) window.WideMode.disable();
+      }
+      const gallium = Settings360.get("galliumMode");
+      if (typeof gallium === "boolean" && window.GalliumMode) {
+        if (gallium && !window.GalliumMode.isOn) window.GalliumMode.enable();
+        else if (!gallium && window.GalliumMode.isOn) window.GalliumMode.disable();
+      }
+      return Settings360.getAll();
+    }).catch(error => {
+      console.warn("Unable to initialize synced settings:", error);
+      return null;
+    })
+  : Promise.resolve(null);
 
 /* ============================================================
    VERSION DETECTION / FORCE-UPDATE SYSTEM
@@ -697,7 +703,27 @@ if (typeof Settings360 !== "undefined") {
    Storage (and any Service Worker registrations) and hard-reloads.
    localStorage, sessionStorage, and cookies are never touched.
    ============================================================ */
-const VERSION_UPDATING_FLAG_KEY = "360_version_updating";      // survives the reload we trigger
+const VERSION_UPDATING_FLAG_KEY = "360_version_updating";
+const VERSION_UPDATE_RELOAD_PARAM = "__360_version_reload";
+let cachePurgeInProgress = false;
+
+function consumeVersionUpdateFlag() {
+  let flagged = false;
+
+  try {
+    flagged = sessionStorage.getItem(VERSION_UPDATING_FLAG_KEY) === "1";
+    if (flagged) sessionStorage.removeItem(VERSION_UPDATING_FLAG_KEY);
+  } catch {}
+
+  const url = new URL(window.location.href);
+  if (url.searchParams.get(VERSION_UPDATE_RELOAD_PARAM) === "1") {
+    url.searchParams.delete(VERSION_UPDATE_RELOAD_PARAM);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    flagged = true;
+  }
+
+  return flagged;
+}
 
 /* Compares two "x.y.z" (any number of numeric segments) version
    strings. Returns >0 if a > b, <0 if a < b, 0 if equal. Falls
@@ -716,6 +742,9 @@ function compareVersions(a, b) {
 /* Wipes everything reasonably considered "local cache" for this
    origin, then hard-reloads straight from the server. */
 async function purgeCacheAndReload() {
+  if (cachePurgeInProgress) return;
+  cachePurgeInProgress = true;
+
   try { sessionStorage.setItem(VERSION_UPDATING_FLAG_KEY, "1"); } catch {}
 
   // 1. Cache Storage (PWA/service-worker caches)
@@ -734,11 +763,10 @@ async function purgeCacheAndReload() {
     }
   } catch {}
 
-  // 3. Force-refresh the HTTP cache for this page and every script/stylesheet
-  //    it uses (cache:"reload" bypasses and overwrites the cached copy).
-  //    localStorage, sessionStorage and cookies are never touched.
+  // 3. Refresh same-origin assets. Avoid fetching the document itself here:
+  // the navigation below performs the single required document reload.
   try {
-    const urls = new Set([window.location.href]);
+    const urls = new Set();
     document.querySelectorAll("script[src], link[rel~='stylesheet'][href]").forEach(el => {
       const u = new URL(el.src || el.href, window.location.href);
       if (u.origin === window.location.origin) urls.add(u.href);
@@ -746,8 +774,11 @@ async function purgeCacheAndReload() {
     await Promise.all([...urls].map(u => fetch(u, { cache: "reload" }).catch(() => {})));
   } catch {}
 
-  // 4. Reload
-  window.location.reload();
+  // The URL marker is a fallback for embedded browsers where sessionStorage
+  // can be unavailable or reset during navigation.
+  const nextUrl = new URL(window.location.href);
+  nextUrl.searchParams.set(VERSION_UPDATE_RELOAD_PARAM, "1");
+  window.location.replace(nextUrl.href);
 }
 
 function showUpdatePopup(remoteVersion) {
@@ -794,13 +825,9 @@ function showUpdatePopup(remoteVersion) {
 }
 
 async function checkSiteVersion() {
-  // If we just purged/reloaded for an update, don't immediately re-prompt
-  // even if propagation makes the row look stale for a moment.
-  try {
-    if (sessionStorage.getItem(VERSION_UPDATING_FLAG_KEY)) {
-      sessionStorage.removeItem(VERSION_UPDATING_FLAG_KEY);
-    }
-  } catch {}
+  // The reload is the end of the update action. Do not show the same
+  // update prompt again on the immediately following page load.
+  if (consumeVersionUpdateFlag()) return;
 
   try {
     const { data, error } = await supabaseClient
