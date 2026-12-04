@@ -576,10 +576,6 @@ const SIDEBAR_NAV_ITEMS = [
   { label: "Chat (Age Restricted)", href: "/chat" },
   { label: "News", href: "/news" },
   { label: "AI", href: "/ai" },
-  { label: "Library", href: "/library" },
-  { label: "Plugins", href: "/plugins" },
-  { label: "Health", href: "/health" },
-  { label: "Scholar", href: "/scholar" },
   { label: "Apps", href: "/apps" },
   { label: "Games", href: "/games" }
 ];
