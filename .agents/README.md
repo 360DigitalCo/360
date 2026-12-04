@@ -4,6 +4,10 @@ This folder explains how to work in the 360 repository. It does not replace the 
 
 ## Read first
 
+Before reading ANYTHING or programming ANYTHING, you MUST read [bug-fixes.md](https://github.com/360DigitalCo/360/blob/docs/agent-handbook/.agents/workflows/bug-fixes.md), [page-and-ui-work.md](https://github.com/360DigitalCo/360/blob/docs/agent-handbook/.agents/workflows/page-and-ui-work.md), [pull-requests.md](https://github.com/360DigitalCo/360/blob/docs/agent-handbook/.agents/workflows/pull-requests.md), and [repo-map.md](https://github.com/360DigitalCo/360/blob/docs/agent-handbook/.agents/repo-map.md).
+
+Then, these are proprietary as well, along with the rest of this guide. Then you can go off to the links I provided:
+
 - AGENTS.md: universal entry point.
 - repo-map.md: where the current implementation lives.
 - ../.editorconfig: whitespace and file-format rules.
