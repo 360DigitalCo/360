@@ -11,6 +11,15 @@
 //CHANGE THE FOLLOWING TO CHANGE ALL THE PAGE'S VERSION!!
 const version = "3.6.2";
 
+
+//EDIT THE FOLLOWING TO CHANGE THE POPUP SETTINGS!
+/* UNCOMMENT OUT FOR NEW VERSION (most likely 4.0)
+        const popupConfig = {
+          enabled: true,
+          title: "&l&c360 Announcement",
+          body: "&tWelcome to 360 V.4.0! &aEnjoy the new updates and customize your experience in Settings. Thank you all so much for your support! 360 is now 1 year old ❤️"
+        };
+*/
 // Apply the site-wide bold font preference before the rest of the page initializes.
 // Load Electron game detector client when running inside the desktop app
 (function loadElectronGameDetector() {
@@ -141,6 +150,7 @@ function parseMinecraftCodes(text, keepCodes = false) {
 /* Formats ANY tag, anywhere in the document — no [data-mc]/.mc-text
    opt-in required. Any element whose own text contains a code (§/& style)
    gets parsed automatically. Containers that only wrap other elements are     /| THIS SHOULDONLY APPLY TO POPUPS AND CHAT
+                                                                                /| also should have link detection for & symbols. if it is in a string that begins with https:// then null out the parsing.
    left alone; only "leaf" text-holding elements are touched. */
 const MC_CODE_TEST = /[§&](?:#[0-9a-fA-F]{6}|[0-9a-fA-Fg-uG-U])/;
 const MC_SKIP_TAGS = new Set([
@@ -523,7 +533,9 @@ const PINNED_APP_CATALOG = [
 { label: "Maps", href: "/apps/360Maps", icon: "🗺️" },
     { label: "Pomodoro", href: "/apps/Pomodoro", icon: "🕥" },
     { label: "degreeSNS", href: "/apps/degreeSNS", icon: "💬" },
-    { label: "Aurora", href: "/apps/Aurora", icon: "✨" }, // please always leave a comma on last item in case we add a new app ty :)
+    { label: "Aurora", href: "/apps/Aurora", icon: "✨" },
+    { label: "WebCell", href: "/apps/WebCell", icon: "📞" },
+    { label: "Stack", href: "/apps/Stack", icon: "✅" },// please always leave a comma on last item in case we add a new app ty :)
 
 ];
 
@@ -564,10 +576,10 @@ const SIDEBAR_NAV_ITEMS = [
   { label: "Chat (Age Restricted)", href: "/chat" },
   { label: "News", href: "/news" },
   { label: "AI", href: "/ai" },
-  { label: "Library", href: "/library.html" },
-  { label: "Plugins", href: "/plugins.html" },
-  { label: "Health", href: "/health.html" },
-  { label: "Scholar", href: "/scholar.html" },
+  { label: "Library", href: "/library" },
+  { label: "Plugins", href: "/plugins" },
+  { label: "Health", href: "/health" },
+  { label: "Scholar", href: "/scholar" },
   { label: "Apps", href: "/apps" },
   { label: "Games", href: "/games" }
 ];
