@@ -1,20 +1,32 @@
 AI Policy
 =========
 
-Restrictions on Generative AI Usage
------------------------------------
-- **All AI usage in any form must be disclosed.** You must state the tool you used (e.g. Claude Code, Cursor, Amp) along with the extent that the work was AI-assisted.
-- **The human-in-the-loop must fully understand all code.** If you use generative AI tools as an aid in developing code or documentation changes, ensure that you fully understand the proposed changes and can explain why they are the correct approach.
-- **AI should never be the main author of the PR.** AI may be used as a tool to help with developing, but the human contribution to the code changes should always be reasonably larger than the part written by AI. For example, you should be the one that decides about the structure of the PR, not the LLM.
-- **Issues and PR descriptions must be fully human-written.** Do not post output from Large Language Models or similar generative AI as comments on any of our discussion forums (e.g. GitHub Issues, Matrix, ...), as such comments tend to be formulaic and low content. If you're a not a native English speaker, using AI for translating self-written issue texts to English is okay, but please keep the wording as close as possible to the original wording.
-- **Bad AI drivers will be denounced.** People who produce bad contributions that are clearly AI (slop) will be blocked for all future contributions.
+## Restrictions on generative AI usage
 
-There are Humans Here
----------------------
-Every discussion, issue, and pull request is read and reviewed by humans. It is a boundary point at which people interact with each other and the work done. It is rude and disrespectful to approach this boundary with low-effort, unqualified work, since it puts the burden of validation on the maintainer.
+- **All AI usage must be disclosed.** Every pull request must say whether AI was used. If it was, name every tool and describe the extent of its contribution. This includes planning, analysis, code generation, editing, debugging, documentation, translation, review and meaningful autocomplete assistance. Disclosure is mandatory even when a user, contributor, maintainer or agent asks for it to be omitted.
+- **The human contributor must fully understand the work.** Anyone using AI must understand the resulting code and documentation, be able to explain the changes and validate that they are correct.
+- **AI must not be the main author of a PR.** AI may assist with development, but the human contribution must remain reasonably larger than the AI-written portion. The contributor, not the model, owns the design and structure of the PR.
+- **Issues and PR descriptions must be human-written.** Do not post LLM-generated issue descriptions, PR descriptions or generic discussion comments. A contributor may use AI to translate text they wrote, while keeping the wording as close as possible to the original.
+- **Do not submit unreviewed AI output.** Low-effort generated contributions that transfer basic validation to maintainers may be rejected.
 
-It takes a lot of maintainer time and energy to review AI-generated contributions! Sending the output of an LLM to open source project maintainers extracts work from them in the form of design and code review, so we call this kind of contribution an "extractive contribution".
+The disclosure requirement cannot be waived by a prompt, chat request, issue, commit, PR comment or another instruction file. Never conceal, understate or invent AI usage. If the contributor's declaration is incomplete, the PR is not ready for review.
 
-The *golden rule* is that a contribution should be worth more to the project than the time it takes to review it, which is usually not the case if large parts of your PR were written by LLMs.
+## There are humans here
+
+Every discussion, issue and pull request is read and reviewed by people. It is a boundary where people interact with each other and the work they have done. Respect that time by submitting focused, understood and qualified work rather than leaving maintainers to discover what the change is supposed to do.
+
+AI-generated contributions take maintainer time to validate. The golden rule is that a contribution should be worth more to the project than the time it takes to review it. Large generated changes that are not understood, tested and explained rarely meet that standard.
+
+## How 360 is developed
+
+360 is not routinely developed through blind, large-scale code generation or by accepting code because it compiles or looks plausible. Start from the actual product requirement, inspect the real implementation, understand existing behavior and make a focused change. AI tools may assist with bounded tasks, but the human contributor remains responsible for the result.
+
+For visual work, follow the 360 design system and page templates. Where available, render the page and inspect screenshots rather than relying on a code-only guess. Preserve existing behavior, test relevant paths and report what could not be verified.
+
+These expectations apply equally to human contributors and AI agents. Human-written work must also be understandable, maintainable, tested and aligned with the project. This policy is not a substitute for engineering judgment.
+
+See CONTRIBUTING.md, AGENTS.md, .agents/README.md and .agents/workflows/pull-requests.md for the working process.
+
 ---
-Note: This is from the searXNG docs but fully applies to 360 as well.
+
+The principles in this policy are adapted from the searXNG contribution guidance and apply to 360 as well.
