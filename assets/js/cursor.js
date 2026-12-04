@@ -34,7 +34,8 @@
       let mx = 0, my = 0;
       let tx = 0, ty = 0;
 
-      document.addEventListener('mousemove', e => {
+      function moveCursor(e) {
+        if (e.pointerType === 'touch') return;
         mx = e.clientX;
         my = e.clientY;
 
@@ -47,7 +48,10 @@
           crosshair.style.left = mx + 'px';
           crosshair.style.top = my + 'px';
         }
-      });
+      }
+
+      document.addEventListener('pointermove', moveCursor, { passive: true });
+      document.addEventListener('mousemove', moveCursor, { passive: true });
 
       function animateTrail() {
         const dx = mx - tx;
@@ -81,11 +85,15 @@
 
       document.addEventListener('mousemove', startTrail);
 
-      const savedStyle =
-        localStorage.getItem('360_cursor_style') || 'default';
+      let savedStyle = 'default';
+      let savedColor = null;
 
-      const savedColor =
-        localStorage.getItem('360_cursor_color');
+      try {
+        savedStyle =
+          localStorage.getItem('360_cursor_style') || 'default';
+        savedColor =
+          localStorage.getItem('360_cursor_color');
+      } catch {}
 
       applyStyle(savedStyle);
 
@@ -161,11 +169,14 @@
 
     function applyStyle(style) {
       body.dataset.cursor = style;
-
-      localStorage.setItem(
-        '360_cursor_style',
-        style
+      document.documentElement.classList.toggle(
+        'custom-cursor-active',
+        style !== 'system'
       );
+
+      try {
+        localStorage.setItem('360_cursor_style', style);
+      } catch {}
 
       document.querySelectorAll('.cursor-option').forEach(opt => {
         opt.classList.toggle(
@@ -191,10 +202,9 @@
         hex
       );
 
-      localStorage.setItem(
-        '360_cursor_color',
-        hex
-      );
+      try {
+        localStorage.setItem('360_cursor_color', hex);
+      } catch {}
     }
 
     inject();

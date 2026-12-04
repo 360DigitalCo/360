@@ -776,32 +776,26 @@ async function purgeCacheAndReload(remoteVersion) {
   if (remoteVersion) setVersionUpdateAttempt(remoteVersion);
   try { sessionStorage.setItem(VERSION_UPDATING_FLAG_KEY, "1"); } catch {}
 
-  // 1. Cache Storage (PWA/service-worker caches)
-  try {
-    if (window.caches && caches.keys) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
-    }
-  } catch {}
+  // Refresh this page's same-origin scripts and stylesheets, but don't wipe
+  // every origin cache or unregister unrelated PWA workers. A slow asset
+  // request must not leave the page stuck on the update screen.
+  const controller = new AbortController();
+  const refreshTimeout = setTimeout(() => controller.abort(), 5000);
 
-  // 2. Unregister any Service Workers so they can't re-serve stale assets
-  try {
-    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r => r.unregister()));
-    }
-  } catch {}
-
-  // 3. Refresh same-origin assets. Avoid fetching the document itself here:
-  // the navigation below performs the single required document reload.
   try {
     const urls = new Set();
     document.querySelectorAll("script[src], link[rel~='stylesheet'][href]").forEach(el => {
       const u = new URL(el.src || el.href, window.location.href);
       if (u.origin === window.location.origin) urls.add(u.href);
     });
-    await Promise.all([...urls].map(u => fetch(u, { cache: "reload" }).catch(() => {})));
+
+    await Promise.all([...urls].map(url =>
+      fetch(url, { cache: "reload", signal: controller.signal }).catch(() => {})
+    ));
   } catch {}
+  finally {
+    clearTimeout(refreshTimeout);
+  }
 
   // The URL marker is a fallback for embedded browsers where sessionStorage
   // can be unavailable or reset during navigation.
