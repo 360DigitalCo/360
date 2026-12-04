@@ -931,14 +931,19 @@
   // ────────────────────────────────────────
   // AUTH
   // ────────────────────────────────────────
-  const sb = supabaseClient;
+  const sb = window.supabaseClient || supabaseClient;
 
   (async () => {
-    const { data: { session } } = await sb.auth.getSession();
-    if (session) {
-      await showSignedIn(session.user);
+    try {
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
+      const session = data?.session || null;
+      if (session) await showSignedIn(session.user);
+      // If no session, the sign-in wall stays visible by default.
+    } catch (error) {
+      console.error('Unable to initialize settings account state:', error);
+      // Keep the sign-in wall visible if the stored session cannot be read.
     }
-    // If no session, the wall stays visible by default
   })();
 
   async function showSignedIn(user) {
@@ -1401,7 +1406,7 @@
   async function syncGlassModesFromSettings() {
     if (typeof Settings360 === 'undefined') return;
     try {
-      await Settings360.init(supabaseClient);
+      if (window.settings360Ready) await window.settings360Ready;
       const wide = Settings360.get('wideMode');
       const gallium = Settings360.get('galliumMode');
       if (typeof wide === 'boolean' && window.WideMode) {
