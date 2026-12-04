@@ -8,13 +8,13 @@ This is a project workflow preference, not a claim that Claude is best for every
 
 ## Read first
 
-Read AGENTS.md, .agents/README.md, .agents/repo-map.md, this guide, the applicable workflow, .editorconfig, .templates/README.md, AI_POLICY.md and the relevant design rules. Read the reviewer guide before handoff. Read other role guides when tasks overlap.
+Read AGENTS.md, .agents/README.md, .agents/repo-map.md, this guide, the applicable workflow, .editorconfig, .templates/README.md, AI_POLICY.md and the relevant design rules. Initialize .agents/design-system/reference/ and inspect the applicable screenshots and original design guidance. Read the reviewer guide before handoff. Read other role guides when tasks overlap.
 
 ## Visual implementation loop
 
 1. Identify the actual route and page source. Trace its CSS and scripts.
 2. Choose the closest matching template in .templates/. Do not build a parallel page shell.
-3. Read .agents/design-system/DESIGN-RULES.md and UX-QUALITY.md.
+3. Read .agents/design-system/DESIGN-RULES.md and UX-QUALITY.md. Compare the relevant screenshots in the Design reference submodule.
 4. Implement within the existing 360 structure. Reuse shared tokens, components, navigation and behavior.
 5. Render the page and capture desktop and narrow-phone screenshots. Check light and dark modes.
 6. Iterate on concrete issues: hierarchy, spacing, controls, empty/error/loading states, focus, responsive overflow and theme consistency.

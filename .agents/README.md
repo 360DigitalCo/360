@@ -10,7 +10,18 @@ This folder explains how to work in the 360 repository. It does not replace the 
 - ../.templates/README.md: how to choose and use the actual page templates.
 - ../AI_POLICY.md: mandatory AI disclosure and contribution standards.
 - ../CONTRIBUTING.md: contributor workflow.
-- design-system/DESIGN-RULES.md and design-system/UX-QUALITY.md: visual and interaction quality.
+- design-system/DESIGN-RULES.md and design-system/UX-QUALITY.md: 360-specific visual and interaction quality.
+- design-system/reference/: the full 360DigitalCo/Design repository, including its original design rules, license, README and reference screenshots.
+
+## Initialize the design reference
+
+The original design repository is included as a submodule at .agents/design-system/reference/. Clone the project with git clone --recurse-submodules. If the project is already cloned, run:
+
+```bash
+git submodule update --init .agents/design-system/reference
+```
+
+The submodule is pinned to a reviewed commit. Updating it should be a deliberate change with a checked diff, not an automatic update during unrelated work.
 
 ## Choose a role guide
 

@@ -21,7 +21,7 @@ Follow the template README for CSS/JS order, required IDs, sidebar slot behavior
 
 ## 3. Follow the 360 identity
 
-Read .agents/design-system/DESIGN-RULES.md and UX-QUALITY.md.
+Read .agents/design-system/DESIGN-RULES.md and UX-QUALITY.md. Initialize .agents/design-system/reference/ and inspect the relevant original design rules and screenshots.
 
 - Use shared theme tokens such as --bg, --bgd, --txt, --txtd, --mut, --mutd, --a, --a2 and --br.
 - Do not hardcode the default accent; users can change the theme.
