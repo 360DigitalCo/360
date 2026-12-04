@@ -9,4 +9,4 @@
 7. For UI bugs, render the actual page and check relevant desktop/phone, light/dark, keyboard and reduced-motion states when tools permit.
 8. Report what was reproduced, what changed, checks run and checks not available.
 
-Do not claim a bug is fixed based only on a plausible code edit. Disclose all AI assistance in the PR.
+Do not claim a bug is fixed based only on a plausible code edit. Disclose all AI assistance in the PR. Do not create your PR unless you have a PoC and you must attach screenshots if possible from your PoC OR a video. One of those two is required, not just a description.
