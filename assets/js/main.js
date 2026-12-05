@@ -682,12 +682,7 @@ window.settings360Ready = typeof Settings360 !== "undefined"
         if (dt) dt.checked = dark;
       }
       const bg = Settings360.get("customBG");
-      if (bg && !document.body.style.backgroundImage) {
-        document.body.style.backgroundImage      = `url('${bg}')`;
-        document.body.style.backgroundSize       = "cover";
-        document.body.style.backgroundPosition   = "center";
-        document.body.style.backgroundAttachment = "fixed";
-      }
+      if (bg && !document.body.style.backgroundImage && typeof paintBackground === "function") paintBackground(bg);
       const bold = Settings360.get("boldFont");
       if (bold === true) document.body.classList.add("bold-font");
       const wide = Settings360.get("wideMode");
@@ -1476,23 +1471,49 @@ if (darkToggle) {
 /* ============================================================
    BACKGROUND ENGINE
    ============================================================ */
+function bgToCss(v) {
+  v = String(v == null ? "" : v).trim();
+  if (!v || v === "null" || v === "undefined") return "";
+  if (/^url\(/i.test(v)) return v;            /* already a css url() (legacy "bg" key) */
+  return `url("${v.replace(/["\\\n\r]/g, c => encodeURIComponent(c))}")`;
+}
+
+function paintBackground(v) {
+  const css = bgToCss(v);
+  if (!css) {
+    body.style.backgroundImage = "";
+    body.style.backgroundSize = "";
+    body.style.backgroundPosition = "";
+    body.style.backgroundAttachment = "";
+    body.style.backgroundRepeat = "";
+    body.classList.remove("has-custom-bg");
+    return false;
+  }
+  body.style.backgroundImage      = css;
+  body.style.backgroundSize       = "cover";
+  body.style.backgroundPosition   = "center";
+  body.style.backgroundRepeat     = "no-repeat";
+  body.style.backgroundAttachment = "fixed";
+  body.classList.add("has-custom-bg");
+  return true;
+}
+
 function applyBackground(url) {
-  body.style.backgroundImage     = `url('${url}')`;
-  body.style.backgroundSize      = "cover";
-  body.style.backgroundPosition  = "center";
-  body.style.backgroundAttachment= "fixed";
-  localStorage.setItem("customBG", url);
+  if (!paintBackground(url)) return;
+  try { localStorage.setItem("customBG", url); }
+  catch (e) { console.warn("Background applied but too large to save:", e); }
 }
 
 (function loadBackground() {
-  const saved = localStorage.getItem("customBG");
-  if (saved) applyBackground(saved);
+  let saved = null;
+  try { saved = localStorage.getItem("customBG") || localStorage.getItem("bg"); } catch (e) {}
+  if (saved) paintBackground(saved);
 })();
 
 const bgUpload = $("#bgUpload");
 if (bgUpload) {
   bgUpload.addEventListener("change", e => {
-    const file = e.target.files[0];
+    const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => applyBackground(reader.result);
@@ -1511,8 +1532,8 @@ if (bgUrlBtn) {
 const bgResetBtn = $("#bgResetBtn");
 if (bgResetBtn) {
   bgResetBtn.onclick = () => {
-    localStorage.removeItem("customBG");
-    body.style.backgroundImage = "";
+    try { localStorage.removeItem("customBG"); localStorage.removeItem("bg"); } catch (e) {}
+    paintBackground("");
   };
 }
 

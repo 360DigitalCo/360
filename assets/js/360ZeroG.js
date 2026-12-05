@@ -55,11 +55,11 @@
       s.setProperty("--zg-x" + i, rnd(-20, 20) + "px");
       s.setProperty("--zg-y" + i, rnd(-26, 26) + "px");
     }
-    el.classList.add("zg-float");
+    /* intentionally static */
   }
   function scan() {
     if (!on) return;
-    document.querySelectorAll(SEL).forEach(floatEl);
+    /* elements stay still — no floating */
   }
   function clear() {
     document.querySelectorAll("[data-zg]").forEach((el) => {
@@ -69,11 +69,19 @@
         .forEach((p) => el.style.removeProperty(p));
     });
   }
+  function bgWatch() {
+    const upd = () => document.body.classList.toggle("has-custom-bg", !!document.body.style.backgroundImage);
+    upd();
+    if (!window.__zgBgMo) {
+      window.__zgBgMo = new MutationObserver(upd);
+      window.__zgBgMo.observe(document.body, { attributes: true, attributeFilter: ["style"] });
+    }
+  }
   function apply(v) {
     on = v;
     document.body.classList.toggle(CLS, v);
     if (v) {
-      syncTheme(); applySun(); buildSpace();
+      syncTheme(); applySun(); buildSpace(); bgWatch();
       scan();
       if (!mo) {
         let t = 0;
