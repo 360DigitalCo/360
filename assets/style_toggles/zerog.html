@@ -22,7 +22,7 @@
     box-shadow:0 12px 28px rgba(60,70,200,.35),inset 0 1px 1px rgba(255,255,255,.8);transform:translateZ(40px);transition:box-shadow .2s}
   .zg-btn:hover{box-shadow:0 18px 38px rgba(60,70,200,.5),inset 0 1px 1px #fff}
   .zg-btn.on{background:linear-gradient(145deg,rgba(120,255,200,.45),rgba(90,150,255,.35))}
-  .zg-sub{display:block;margin:16px auto 0;background:none;border:none;color:inherit;opacity:.65;font-size:12px;cursor:pointer;text-decoration:underline;transform:translateZ(20px)}
+  .zg-side{font-size:13px;margin-top:18px}.zg-sub.act{opacity:1;font-weight:700}.zg-sub{display:inline-block;margin:0 8px;background:none;border:none;color:inherit;opacity:.65;font-size:12px;cursor:pointer;text-decoration:underline;transform:translateZ(20px)}
 </style>
 </head>
 <body>
@@ -31,10 +31,14 @@
     <h1>🪐 360 Zero-G</h1>
     <p>Experimental liquid-glass mode. Every element hovers and drifts freely, site-wide. Only this page can switch it on.</p>
     <button class="zg-btn" id="zgBtn">Enable Zero-G</button>
-    <button class="zg-sub" id="zgTheme">Switch light / dark</button>
+    <div class="zg-side">☀️ Sun side (light mode):
+      <button class="zg-sub" id="zgL">Left</button><button class="zg-sub" id="zgR">Right</button>
+    </div>
+    <p style="margin:18px 0 0;font-size:11px">Light / dark follows your 360 settings automatically.</p>
   </div>
 </div>
 <script src="/assets/js/main.js"></script>
+<script src="/assets/js/360ZeroG.js"></script>
 <script>
 (function(){
   const btn=document.getElementById("zgBtn"), panel=document.getElementById("zgPanel");
@@ -42,11 +46,11 @@
   function ready(){ if(window.ZeroG){sync();} else setTimeout(ready,50); }
   ready();
   btn.onclick=()=>{ if(!window.ZeroG)return; ZeroG.toggle(); sync(); };
-  document.getElementById("zgTheme").onclick=()=>{
-    const d=!document.body.classList.contains("dark");
-    document.body.classList.toggle("dark",d);
-    try{localStorage.setItem("darkMode",d);}catch(e){}
-  };
+  function sunSync(){const s=ZeroG.sun;zgL.classList.toggle("act",s==="left");zgR.classList.toggle("act",s==="right");}
+  const zgL=document.getElementById("zgL"),zgR=document.getElementById("zgR");
+  zgL.onclick=()=>{ZeroG.setSun("left");sunSync();};
+  zgR.onclick=()=>{ZeroG.setSun("right");sunSync();};
+  (function w(){ if(window.ZeroG) sunSync(); else setTimeout(w,50); })();
   /* panel tilts toward the pointer */
   document.addEventListener("pointermove",e=>{
     const x=(e.clientX/innerWidth-.5), y=(e.clientY/innerHeight-.5);
