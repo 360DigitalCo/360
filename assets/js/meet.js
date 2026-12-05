@@ -7,9 +7,6 @@
 
 window.Meet = (function () {
   const ICE_SERVERS = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
   ];
   const ADMIT_TIMEOUT_MS = 9000;
@@ -831,6 +828,7 @@ window.Meet = (function () {
     pc.ontrack = (e) => {
       const entry = peers[peerId];
       if (!entry) return;
+      if (entry.adoptPending) adoptRemoteTransceivers(entry);
       // Identify the track by WHICH local transceiver it arrived on —
       // never by arrival order (renegotiation/rollback re-fires ontrack).
       if (e.transceiver === entry.audioTransceiver || (e.track.kind === 'audio')) {
@@ -849,6 +847,25 @@ window.Meet = (function () {
     pc.onnegotiationneeded = async () => {
       const entry = peers[peerId];
       if (!entry) return;
+      // Initial-offer glare avoidance: when both sides create their
+      // connection at the same moment and both offer, the polite side's
+      // implicit rollback leaves its pre-added audio/camera/screen
+      // transceivers unmatched in Chromium. The remote's tracks then land
+      // on fresh transceivers that ontrack can't identify, and the video
+      // never shows. So only the impolite (larger id) peer sends the very
+      // first offer; the polite one waits for it. Safety net: if no offer
+      // has arrived after 4s, the polite peer offers anyway.
+      if (entry.polite && !pc.remoteDescription && !pc.localDescription) {
+        if (!entry.initialWait) {
+          entry.initialWait = setTimeout(() => {
+            if (peers[peerId] === entry && !pc.remoteDescription && pc.signalingState === 'stable') {
+              entry.initialWait = 'done';
+              pc.onnegotiationneeded && pc.onnegotiationneeded();
+            }
+          }, 4000);
+        }
+        if (entry.initialWait !== 'done') return;
+      }
       try {
         entry.makingOffer = true;
         await pc.setLocalDescription();
@@ -888,6 +905,38 @@ window.Meet = (function () {
     return pc;
   }
 
+  // The ANSWERING side of the very first negotiation: per the WebRTC spec,
+  // transceivers made with addTransceiver() are NOT reused when a remote
+  // offer arrives — the browser creates new ones for the offer's m-lines
+  // and the pre-added ones stay unused, which then forced a second offer
+  // and left the remote camera/screen tracks on transceivers that nothing
+  // identified (so the remote video never rendered). Adopt the
+  // offer-created transceivers by m-line order (audio, camera, screen —
+  // the same fixed order every peer uses), and retire the unused ones.
+  function adoptRemoteTransceivers(entry) {
+    const pc = entry.pc;
+    entry.adoptPending = false;
+    const assoc = pc.getTransceivers().filter(t => t.mid !== null && !t.stopped);
+    const num = t => { const n = parseInt(t.mid, 10); return isNaN(n) ? 1e9 : n; };
+    assoc.sort((a, b) => num(a) - num(b));
+    const audio = assoc.find(t => t.receiver.track && t.receiver.track.kind === 'audio');
+    const vids = assoc.filter(t => t.receiver.track && t.receiver.track.kind === 'video');
+    if (!audio || vids.length < 2) return;
+    const old = [entry.audioTransceiver, entry.camTransceiver, entry.screenTransceiver];
+    entry.audioTransceiver = audio; entry.camTransceiver = vids[0]; entry.screenTransceiver = vids[1];
+    entry.adopted = true;
+    [audio, vids[0], vids[1]].forEach(t => { try { t.direction = 'sendrecv'; } catch (e) {} });
+    const at = localStream?.getAudioTracks()[0];
+    if (at) audio.sender.replaceTrack(at).catch(() => {});
+    const ct = localStream?.getVideoTracks()[0];
+    if (ct) vids[0].sender.replaceTrack(ct).catch(() => {});
+    if (localScreenSharing && screenStream) {
+      const st = screenStream.getVideoTracks()[0];
+      if (st) vids[1].sender.replaceTrack(st).catch(() => {});
+    }
+    old.forEach(t => { if (t && ![audio, vids[0], vids[1]].includes(t) && t.mid === null) { try { t.direction = 'inactive'; } catch (e) {} } });
+  }
+
   const signalChains = {};
   function handleSignal(fromId, type, payload) {
     if (!inCall) return;
@@ -924,7 +973,9 @@ window.Meet = (function () {
         // caused connections to succeed for some pairs and silently corrupt
         // for others — this matches the standard, browser-tested "perfect
         // negotiation" pattern instead of a custom (and broken) variant.
+        if (desc.type === 'offer' && !entry.adopted && !pc.currentLocalDescription && !pc.pendingLocalDescription) entry.adoptPending = true;
         await pc.setRemoteDescription(desc);
+        if (entry.adoptPending) adoptRemoteTransceivers(entry);
         if (desc.type === 'offer') {
           await pc.setLocalDescription();
           sendSignal(fromId, 'answer', pc.localDescription);
