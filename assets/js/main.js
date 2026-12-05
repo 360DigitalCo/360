@@ -11,6 +11,22 @@
 //CHANGE THE FOLLOWING TO CHANGE ALL THE PAGE'S VERSION!!
 const version = "3.6.2";
 
+/* 360 Zero-G (experimental): auto-load its CSS + JS on every page.
+   The visual stays OFF unless switched on from /zerog.html. */
+(function load360ZeroG() {
+  if (!document.querySelector('link[href$="360ZeroG.css"]')) {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = "/assets/css/360ZeroG.css";
+    document.head.appendChild(l);
+  }
+  if (!document.querySelector('script[src$="360ZeroG.js"]')) {
+    const s = document.createElement("script");
+    s.src = "/assets/js/360ZeroG.js";
+    document.head.appendChild(s);
+  }
+})();
+
 
 //EDIT THE FOLLOWING TO CHANGE THE POPUP SETTINGS!
 /* UNCOMMENT OUT FOR NEW VERSION (most likely 4.0)
