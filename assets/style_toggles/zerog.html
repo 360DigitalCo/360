@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>360 Zero-G — Experimental</title>
+<link rel="stylesheet" href="/assets/css/main.css" />
+<style>
+  body{min-height:100vh;display:grid;place-items:center;margin:0;perspective:900px;font-family:system-ui,sans-serif;overflow:hidden}
+  .zg-stage{padding:24px}
+  .zg-panel{width:min(420px,88vw);padding:34px 30px;text-align:center;border-radius:28px;
+    background:linear-gradient(145deg,rgba(255,255,255,.6),rgba(255,255,255,.2));
+    border:1px solid rgba(255,255,255,.7);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+    box-shadow:0 30px 60px -12px rgba(40,50,120,.4),inset 0 1.5px 1px rgba(255,255,255,.9);
+    transform-style:preserve-3d;transition:transform .15s ease-out;color:#1b1e4b}
+  body.dark .zg-panel{background:linear-gradient(145deg,rgba(150,165,255,.2),rgba(20,25,70,.4));border-color:rgba(180,195,255,.3);color:#e8eaff;
+    box-shadow:0 30px 70px -10px rgba(0,0,10,.85),inset 0 1.5px 1px rgba(255,255,255,.35)}
+  .zg-panel h1{margin:0 0 6px;font-size:28px;letter-spacing:.5px}
+  .zg-panel p{margin:0 0 24px;font-size:13px;opacity:.75;line-height:1.5}
+  .zg-btn{cursor:pointer;border:1px solid rgba(255,255,255,.6);border-radius:999px;padding:14px 34px;font-size:15px;font-weight:700;color:inherit;
+    background:linear-gradient(145deg,rgba(255,255,255,.5),rgba(150,160,255,.3));backdrop-filter:blur(10px);
+    box-shadow:0 12px 28px rgba(60,70,200,.35),inset 0 1px 1px rgba(255,255,255,.8);transform:translateZ(40px);transition:box-shadow .2s}
+  .zg-btn:hover{box-shadow:0 18px 38px rgba(60,70,200,.5),inset 0 1px 1px #fff}
+  .zg-btn.on{background:linear-gradient(145deg,rgba(120,255,200,.45),rgba(90,150,255,.35))}
+  .zg-sub{display:block;margin:16px auto 0;background:none;border:none;color:inherit;opacity:.65;font-size:12px;cursor:pointer;text-decoration:underline;transform:translateZ(20px)}
+</style>
+</head>
+<body>
+<div class="zg-stage">
+  <div class="zg-panel" id="zgPanel">
+    <h1>🪐 360 Zero-G</h1>
+    <p>Experimental liquid-glass mode. Every element hovers and drifts freely, site-wide. Only this page can switch it on.</p>
+    <button class="zg-btn" id="zgBtn">Enable Zero-G</button>
+    <button class="zg-sub" id="zgTheme">Switch light / dark</button>
+  </div>
+</div>
+<script src="/assets/js/main.js"></script>
+<script>
+(function(){
+  const btn=document.getElementById("zgBtn"), panel=document.getElementById("zgPanel");
+  function sync(){const o=window.ZeroG&&ZeroG.isOn;btn.textContent=o?"Disable Zero-G":"Enable Zero-G";btn.classList.toggle("on",!!o);}
+  function ready(){ if(window.ZeroG){sync();} else setTimeout(ready,50); }
+  ready();
+  btn.onclick=()=>{ if(!window.ZeroG)return; ZeroG.toggle(); sync(); };
+  document.getElementById("zgTheme").onclick=()=>{
+    const d=!document.body.classList.contains("dark");
+    document.body.classList.toggle("dark",d);
+    try{localStorage.setItem("darkMode",d);}catch(e){}
+  };
+  /* panel tilts toward the pointer */
+  document.addEventListener("pointermove",e=>{
+    const x=(e.clientX/innerWidth-.5), y=(e.clientY/innerHeight-.5);
+    panel.style.transform=`rotateY(${x*22}deg) rotateX(${-y*22}deg)`;
+  });
+  document.addEventListener("pointerleave",()=>panel.style.transform="");
+})();
+</script>
+</body>
+</html>
