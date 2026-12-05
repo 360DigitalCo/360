@@ -28,11 +28,22 @@
     document.body.classList.toggle("zg-sun-left", sunSide() === "left");
     document.body.classList.toggle("zg-sun-right", sunSide() === "right");
   }
+  function lens() {
+    if (document.getElementById("zg-lens-svg")) return;
+    const d = document.createElement("div");
+    d.id = "zg-lens-svg";
+    d.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
+    d.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"><filter id="zg-lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>';
+    document.body.appendChild(d);
+  }
   function buildSpace() {
+    lens();
     if (space && document.body.contains(space)) return;
     space = document.createElement("div");
     space.id = "zg-space";
-    let h = '<div class="zg-sun"></div>';
+    let h = '<div class="zg-sunwrap"><div class="zg-bloom"></div><div class="zg-rays zg-rays-c"></div><div class="zg-rays zg-rays-a"></div><div class="zg-rays zg-rays-b"></div><div class="zg-sun"></div></div>';
     for (let i = 0; i < 180; i++) {
       const lvl = Math.random(), sz = lvl > .93 ? 3 : lvl > .7 ? 2 : 1.2;
       const o2 = lvl > .93 ? 1 : lvl > .7 ? .85 : lvl > .4 ? .55 : .3;
