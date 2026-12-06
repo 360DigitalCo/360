@@ -74,6 +74,32 @@
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify(cache)); } catch (e) {}
   }
 
+
+  /* ── FIX: localStorage is the source of truth on this device.
+     Previously the saved cache was written OVER localStorage on every
+     page load. Pages that don't load this file change darkMode / customBG
+     without updating the cache, so the next page that did load it
+     "restored" an OLD background and OLD dark/light mode (and pushed them
+     to the account). Now the cache follows localStorage instead, and a
+     removed key is stored as null so a stale remote value can't revive it. ── */
+  const _rawGet = Storage.prototype.getItem;
+  function reconcileFromLocalStorage() {
+    Object.entries(REVERSE_MAP).forEach(([s360Key, lsKey]) => {
+      let raw = null;
+      try { raw = _rawGet.call(window.localStorage, lsKey); } catch (e) { return; }
+      if (raw !== null) {
+        let v = raw;
+        if (raw === "true") v = true;
+        else if (raw === "false") v = false;
+        else if (lsKey === "360_safe_search") v = (raw === "on");
+        cache[s360Key] = v;
+      } else if (cache[s360Key] !== undefined && cache[s360Key] !== null) {
+        cache[s360Key] = null; /* removed on this device → tombstone */
+      }
+    });
+    saveLocal();
+  }
+
   /* ── Apply remote values back into localStorage so every file's own
      "read localStorage on init" path sees the synced value ── */
   function applyRemoteToLocalStorage() {
@@ -137,6 +163,7 @@
   async function init(supabaseClient_) {
     sbClient = supabaseClient_;
     cache    = loadLocal();
+    reconcileFromLocalStorage();
 
     if (!sbClient) return cache;
 
@@ -195,12 +222,12 @@
   }
 
   function get(key, fallback) {
-    return Object.prototype.hasOwnProperty.call(cache, key) ? cache[key] : fallback;
+    return (Object.prototype.hasOwnProperty.call(cache, key) && cache[key] !== null && cache[key] !== undefined) ? cache[key] : fallback;
   }
 
   function set(key, value) {
     if (value === null || value === undefined) {
-      delete cache[key];
+      cache[key] = null; /* tombstone so remote can't resurrect it */
     } else {
       cache[key] = value;
     }
@@ -215,7 +242,7 @@
   /* ── Boot: apply whatever is in the local cache immediately (before
      any page script runs its own localStorage.getItem init) ── */
   cache = loadLocal();
-  applyRemoteToLocalStorage();
+  reconcileFromLocalStorage();
 
   global.Settings360 = { init, get, set, getAll, onChange };
 

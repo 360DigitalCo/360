@@ -1506,7 +1506,7 @@ function applyBackground(url) {
 
 (function loadBackground() {
   let saved = null;
-  try { saved = localStorage.getItem("customBG") || localStorage.getItem("bg"); } catch (e) {}
+  try { saved = localStorage.getItem("customBG"); } catch (e) {}
   if (saved) paintBackground(saved);
 })();
 
