@@ -65,7 +65,7 @@ void main(){
  vec2 P=gl_FragCoord.xy/uRes*2.-1.;P.y=-P.y;
  vec2 q=diskP(P);float xp=q.x,yp=q.y;
  vec2 dd=vec2(xp/1.15,yp/(1.15*.32));float rr=length(dd),th=atan(dd.y,dd.x);
- float om=.008/(.25+rr),thR=th+om*uT;                    /* slow differential rotation */
+ float thR=th;                                            /* arms stay still — only the inner ring orbits */
  vec2 fr=rr*vec2(cos(thR),sin(thR));
  float ph=thR+3.1*log(rr+.06)+.7,arm=mix(.5,.5+.5*cos(2.*ph),sm(.15,.45,rr));
  /* bulge + nucleus */
@@ -77,7 +77,11 @@ void main(){
  float near=.5+.5*clamp(dd.y/max(rr,.001),-1.,1.);
  float n1=fbm(vec2(cos(ph)*2.2+5.,sin(ph)*2.2+log(rr+.05)*6.+9.));
  float n2=fbm(fr*15.+40.);
- float ring=exp(-pow((rr-.4)/.09,2.))*.9+exp(-pow((rr-.62)/.12,2.))*.7+exp(-pow((rr-.9)/.15,2.))*.5;
+ float ring=exp(-pow((rr-.62)/.12,2.))*.7+exp(-pow((rr-.9)/.15,2.))*.5;
+ /* ring around the core: clumps of glow + dust circle it along the same tilted ellipse */
+ float ra=th-.09*uT;
+ float c1=fbm(vec2(cos(ra)*2.6+3.+rr*5.,sin(ra)*2.6+7.+rr*4.)),c2=fbm(vec2(cos(ra)*5.+11.+rr*7.,sin(ra)*5.+2.+rr*6.));
+ float rg=exp(-pow((rr-.36)/.06,2.)),rd=exp(-pow((rr-.45)/.045,2.));
  float lm=sm(.22,.42,rr)*(1.-sm(.95,1.25,rr));
  float lanes=(pow(arm,2.4)*.8+ring)*lm;
  float tau=lanes*(.45+near)*(.3+1.4*n1)*(.7+.6*n2);
@@ -89,7 +93,9 @@ void main(){
  /* halo with teal/violet fringe */
  float hl=exp(-length(vec2(xp/1.5,yp/.62))*2.3)*.3;
  L+=hl*mix(vec3(.38,.5,.75),vec3(.55,.35,.8),n2);
+ tau+=rd*(.15+1.3*sm(.34,.76,c2))*(.5+.5*near);
  L*=vec3(exp(-tau*.7),exp(-tau*1.2),exp(-tau*2.0));
+ L+=vec3(1.,.8,.55)*rg*(.22+1.0*sm(.3,.74,c1))*.8;           /* glowing ring knots */
  float wm=1.-bl*.8;L.g*=1.-.05*wm;L.b*=1.-.18*wm;
  /* companions */
  float m1=length(vec2((P.x+.62)/.045,(P.y+.07)/.036));
@@ -268,18 +274,29 @@ void main(){
     }
   }
   function set(v) {
+    if (v) {                                  /* mutually exclusive with 360 Wide / Gallium */
+      try { if (window.WideMode && window.WideMode.isOn) window.WideMode.disable(); } catch (e) {}
+      try { if (window.GalliumMode && window.GalliumMode.isOn) window.GalliumMode.disable(); } catch (e) {}
+    }
     try { localStorage.setItem(KEY, v ? "true" : "false"); } catch (e) {}
     apply(v);
+    document.dispatchEvent(new CustomEvent("zerog-change", { detail: { on: on } }));
   }
   window.ZeroG = {
     enable: () => set(true),
     disable: () => set(false),
     toggle: () => set(!on),
-    setSun: (side) => { try { localStorage.setItem(SUN_KEY, side === "left" ? "left" : "right"); } catch (e) {} applySun(); },
+    setSun: (side) => {
+      try { localStorage.setItem(SUN_KEY, side === "left" ? "left" : "right"); } catch (e) {}
+      applySun(); document.dispatchEvent(new CustomEvent("zerog-change", { detail: { on: on } }));
+    },
     get sun() { return sunSide(); },
     get isOn() { return on; },
   };
   function init() {
+    new MutationObserver(() => {            /* Wide / Gallium switched on later → Zero-G steps aside */
+      if (on && (document.body.classList.contains("wide-mode") || document.body.classList.contains("gallium-mode"))) set(false);
+    }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     let v = false;
     try { v = localStorage.getItem(KEY) === "true"; } catch (e) {}
     apply(v);
