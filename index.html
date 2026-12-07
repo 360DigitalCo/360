@@ -78,6 +78,82 @@
     #search-input::placeholder { color: var(--mut); }
     body.dark #search-input::placeholder { color: var(--mutd); }
 
+    /* Recommended searches */
+    .recommended-box {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      z-index: 120;
+      max-height: min(360px, calc(100vh - 140px));
+      overflow-y: auto;
+      padding: 8px;
+      border: 1px solid var(--br);
+      border-radius: 18px;
+      background: rgba(255,255,255,.96);
+      color: var(--txt);
+      box-shadow: 0 16px 42px rgba(15,23,42,.18);
+      backdrop-filter: blur(18px);
+      text-align: left;
+    }
+    body.dark .recommended-box {
+      background: rgba(15,23,42,.96);
+      color: var(--txtd);
+      border-color: rgba(255,255,255,.14);
+      box-shadow: 0 16px 42px rgba(0,0,0,.36);
+    }
+    .recommended-box.hidden { display: none !important; }
+    .recommended-title {
+      padding: 7px 10px 8px;
+      color: var(--mut);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    body.dark .recommended-title { color: var(--mutd); }
+    .recommended-list { display: grid; gap: 2px; }
+    .recommended-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+    .recommended-item:hover,
+    .recommended-item:focus-visible {
+      background: rgba(148,163,184,.14);
+      transform: none !important;
+      box-shadow: none !important;
+    }
+    .recommended-query {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+    .recommended-kind {
+      flex-shrink: 0;
+      color: var(--mut);
+      font-size: 11px;
+    }
+    body.dark .recommended-kind { color: var(--mutd); }
+    @media (max-width: 600px) {
+      .recommended-box { max-height: min(320px, calc(100vh - 120px)); }
+      .recommended-item { padding: 11px 10px; }
+    }
+
     /* Bob canvas — floats above the right edge of the search bar */
     #bob-canvas-wrap {
       display: none;
@@ -317,7 +393,14 @@
           autocorrect="off"
           autocapitalize="off"
           spellcheck="false"
+          aria-autocomplete="list"
+          aria-controls="recommendedBox"
+          aria-expanded="false"
         />
+        <div id="recommendedBox" class="recommended-box hidden" role="listbox" aria-label="Recommended searches">
+          <div class="recommended-title">Recommended searches</div>
+          <div id="recommendedList" class="recommended-list"></div>
+        </div>
         <!-- Bob sits here, between input and button -->
         <div id="bob-canvas-wrap">
           <canvas id="bob-canvas" width="32" height="32"></canvas>
@@ -335,6 +418,125 @@
   <script src="/assets/js/home.js"></script>
   <script src="/assets/js/cookie.js"></script>
   <script src="/assets/js/cursor.js"></script>
+
+  <!-- Recommended searches -->
+  <script>
+  (function(){
+    const form = document.getElementById("search-form");
+    const input = document.getElementById("search-input");
+    const box = document.getElementById("recommendedBox");
+    const list = document.getElementById("recommendedList");
+
+    if (!form || !input || !box || !list) return;
+
+    let activeIndex = -1;
+
+    function hideRecommendations(){
+      box.classList.add("hidden");
+      input.setAttribute("aria-expanded", "false");
+      activeIndex = -1;
+      list.querySelectorAll(".recommended-item").forEach(item => {
+        item.setAttribute("aria-selected", "false");
+      });
+    }
+
+    function showRecommendations(){
+      box.classList.remove("hidden");
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    function makeRecommendations(query){
+      const clean = query.trim();
+      if (!clean) {
+        hideRecommendations();
+        return;
+      }
+
+      const suggestions = [
+        { query: clean, kind: "Search" },
+        { query: clean + " latest news", kind: "News" },
+        { query: clean + " images", kind: "Images" },
+        { query: clean + " videos", kind: "Videos" },
+        { query: clean + " reviews", kind: "Reviews" }
+      ];
+
+      list.replaceChildren();
+
+      suggestions.forEach((suggestion, index) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "recommended-item";
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", "false");
+
+        const queryLabel = document.createElement("span");
+        queryLabel.className = "recommended-query";
+        queryLabel.textContent = suggestion.query;
+
+        const kindLabel = document.createElement("span");
+        kindLabel.className = "recommended-kind";
+        kindLabel.textContent = suggestion.kind;
+
+        item.append(queryLabel, kindLabel);
+        item.addEventListener("click", () => {
+          input.value = suggestion.query;
+          hideRecommendations();
+          form.requestSubmit();
+        });
+
+        list.appendChild(item);
+      });
+
+      activeIndex = -1;
+      showRecommendations();
+    }
+
+    input.addEventListener("input", () => makeRecommendations(input.value));
+
+    input.addEventListener("focus", () => {
+      if (input.value.trim()) makeRecommendations(input.value);
+    });
+
+    input.addEventListener("keydown", event => {
+      const items = Array.from(list.querySelectorAll(".recommended-item"));
+      if (box.classList.contains("hidden") || !items.length) {
+        if (event.key === "Escape") hideRecommendations();
+        return;
+      }
+
+      if (event.key === "Escape") {
+        hideRecommendations();
+        return;
+      }
+
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        activeIndex = event.key === "ArrowDown"
+          ? (activeIndex + 1) % items.length
+          : (activeIndex - 1 + items.length) % items.length;
+
+        items.forEach((item, index) => {
+          const active = index === activeIndex;
+          item.setAttribute("aria-selected", String(active));
+          if (active) item.focus();
+        });
+      }
+    });
+
+    list.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        hideRecommendations();
+        input.focus();
+      }
+    });
+
+    document.addEventListener("click", event => {
+      if (!form.contains(event.target)) hideRecommendations();
+    });
+
+    form.addEventListener("submit", hideRecommendations);
+  })();
+  </script>
 
   <!-- ── BOB SCRIPT ── -->
   <script>
