@@ -65,41 +65,32 @@ void main(){
  vec2 P=gl_FragCoord.xy/uRes*2.-1.;P.y=-P.y;
  vec2 q=diskP(P);float xp=q.x,yp=q.y;
  vec2 dd=vec2(xp/1.15,yp/(1.15*.32));float rr=length(dd),th=atan(dd.y,dd.x);
- float om=.0025/(.25+rr),thR=th+om*uT;                    /* slow differential rotation */
+ float om=.008/(.25+rr),thR=th+om*uT;                    /* slow differential rotation */
  vec2 fr=rr*vec2(cos(thR),sin(thR));
- float ph=thR+3.1*log(rr+.06)+.7,arm=.5+.5*cos(2.*ph);
+ float ph=thR+3.1*log(rr+.06)+.7,arm=mix(.5,.5+.5*cos(2.*ph),sm(.15,.45,rr));
  /* bulge + nucleus */
  float rb=length(vec2(xp/.4,yp/.3));
- float Ib=1.3*exp(-3.1*pow(rb,.45))+2.2*exp(-pow(rb/.05,2.));
+ float Ib=1.1*exp(-3.1*pow(rb,.45))+1.5*exp(-pow(rb/.06,2.));
  /* disk */
- float Id=exp(-rr*1.8)*sm(0.,.1,rr)*(.7+.4*arm)*(.72+.55*fbm(fr*9.+21.));
+ float Id=exp(-rr*1.8)*(.62+.6*arm)*mix(1.,.72+.55*fbm(fr*9.+21.),sm(.12,.45,rr));
  /* dust */
  float near=.5+.5*clamp(dd.y/max(rr,.001),-1.,1.);
  float n1=fbm(vec2(cos(ph)*2.2+5.,sin(ph)*2.2+log(rr+.05)*6.+9.));
  float n2=fbm(fr*15.+40.);
- float fil=fbm(vec2(cos(ph)*5.+2.,sin(ph)*5.+log(rr+.05)*15.));
  float ring=exp(-pow((rr-.4)/.09,2.))*.9+exp(-pow((rr-.62)/.12,2.))*.7+exp(-pow((rr-.9)/.15,2.))*.5;
- float lm=sm(.14,.34,rr)*(1.-sm(.95,1.25,rr));
+ float lm=sm(.22,.42,rr)*(1.-sm(.95,1.25,rr));
  float lanes=(pow(arm,2.4)*.8+ring)*lm;
- float tau=lanes*(.45+near)*(.3+1.4*n1)*(.7+.6*n2)+sm(.58,.78,fil)*lm*(.35+.5*near);
+ float tau=lanes*(.45+near)*(.3+1.4*n1)*(.7+.6*n2);
  /* colours: cream core → amber → blue/violet outer */
  float k=sm(0.,.6,rr),bl=sm(.45,1.05,rr)*(.45+.55*arm);
  vec3 dc=mix(vec3(1.,.93,.78),vec3(.88,.62,.42),k);
  dc=mix(dc,vec3(.45,.55,.95),bl);
- dc=mix(dc,vec3(.62,.40,.90),sm(.8,1.25,rr)*.55);
- vec3 L=vec3(1.,.93,.78)*Ib+dc*Id*1.1;
+ vec3 L=vec3(1.,.93,.78)*Ib+dc*Id*1.15;
  /* halo with teal/violet fringe */
  float hl=exp(-length(vec2(xp/1.5,yp/.62))*2.3)*.3;
  L+=hl*mix(vec3(.38,.5,.75),vec3(.55,.35,.8),n2);
  L*=vec3(exp(-tau*.7),exp(-tau*1.2),exp(-tau*2.0));
  float wm=1.-bl*.8;L.g*=1.-.05*wm;L.b*=1.-.18*wm;
- /* blue star clusters + pink/magenta HII knots on the arms */
- float cl=sm(.72,.86,fbm(fr*80.+7.))*arm*sm(.3,.9,rr)*(1.-sm(1.1,1.4,rr));
- L+=vec3(.55,.7,1.)*cl*.55;
- float hh=sm(.8,.9,fbm(fr*95.+13.))*sm(.4,.8,rr)*(1.-sm(1.,1.3,rr))*(.4+.6*arm);
- L+=mix(vec3(1.,.28,.5),vec3(1.,.5,.35),n2)*hh*.7;
- /* amber glow along dust-lane rims */
- L+=vec3(.9,.45,.18)*lanes*Id*.35*(1.-near*.5);
  /* companions */
  float m1=length(vec2((P.x+.62)/.045,(P.y+.07)/.036));
  float I1=exp(-m1*m1*.5)*1.8+exp(-m1*.7)*.28;
@@ -108,24 +99,24 @@ void main(){
  float I2=exp(-m2*m2*.4)*.9+exp(-m2*.8)*.14;
  L+=vec3(1.,.93,.82)*(I1+I2)*.8;
  /* faint coloured space nebulae (violet / blue / rose) */
- L+=vec3(.30,.10,.42)*sm(.45,.9,fbm(P*1.4+vec2(3.,8.)))*.14;
- L+=vec3(.06,.2,.5)*sm(.5,.9,fbm(P*1.1+vec2(11.,2.)))*.13;
- L+=vec3(.5,.14,.25)*sm(.55,.95,fbm(P*1.8+vec2(25.,4.)))*.08;
+ L+=vec3(.28,.12,.40)*sm(.5,.9,fbm(P*1.4+vec2(3.,8.)))*.10;
+ L+=vec3(.06,.18,.45)*sm(.5,.9,fbm(P*1.1+vec2(11.,2.)))*.10;
  /* filmic tone-map (brighter) → premultiplied RGBA */
- vec3 c=1.-exp(-L*1.35);
+ vec3 c=1.-exp(-L*1.4);
  c+=(hash(gl_FragCoord.xy+fract(uT))-.5)/255.;         /* dither: no banding */
  c=clamp(c,0.,1.);
  gl_FragColor=vec4(c,max(c.r,max(c.g,c.b)));
 }`;
   const GL_STARS = GL_COMMON + `
 vec3 sc(float k){if(k<.34)return vec3(.8,.87,1.);if(k<.62)return vec3(1.);if(k<.78)return vec3(1.,.93,.78);if(k<.9)return vec3(1.,.74,.55);return vec3(.59,.72,1.);}
-vec4 layer(vec2 P,float scale,float dens,float sig,float br,float seed,float spk){
+vec4 layer(vec2 P,float scale,float dens,float sig,float br,float seed,float spk,float spk2){
  vec2 g=(P*.5+.5)*scale,id=floor(g),f=fract(g);
  vec2 pc=((id+.5)/scale)*2.-1.;vec2 dq=diskP(pc);float rr=length(vec2(dq.x/1.15,dq.y/(1.15*.32)));
  if(hash(id+seed)>dens*(.55+.45*exp(-rr*1.2)))return vec4(0.);
  vec2 pos=vec2(hash(id+seed+3.1),hash(id+seed+7.7))*.5+.25;
  float cellPx=uRes.x/scale;vec2 d=(f-pos)*cellPx;
  float b=(.25+.75*pow(hash(id+seed+1.9),2.5))*br;
+ b*=1.-spk2*(.5+.5*sin(uT*(.6+2.2*hash(id+seed+2.2))+6.283*hash(id+seed+4.4)));
  float s=sig*uK*(.7+.6*hash(id+seed+9.3));
  float a=b*exp(-dot(d,d)/(2.*s*s))+b*.22*exp(-length(d)/(s*4.));
  if(spk>0.&&b>.55*br){a+=b*.5*(exp(-abs(d.y)/(.6*uK))*exp(-abs(d.x)/(s*9.))+exp(-abs(d.x)/(.6*uK))*exp(-abs(d.y)/(s*9.)));}
@@ -133,7 +124,7 @@ vec4 layer(vec2 P,float scale,float dens,float sig,float br,float seed,float spk
 }
 void main(){
  vec2 P=gl_FragCoord.xy/uRes*2.-1.;P.y=-P.y;
- vec4 s=layer(P,330.,.24,.55,.85,1.,0.)+layer(P,150.,.16,.75,1.,50.,0.)+layer(P,56.,.07,1.1,1.25,90.,1.);
+ vec4 s=layer(P,330.,.24,.55,.85,1.,0.,.8)+layer(P,150.,.16,.75,1.,50.,0.,.6)+layer(P,56.,.07,1.1,1.25,90.,1.,.35);
  float a=min(1.,max(s.a,max(s.r,max(s.g,s.b))));
  gl_FragColor=vec4(min(s.rgb,vec3(a)),a);
 }`;
@@ -152,11 +143,12 @@ void main(){
   const GAL = { box: null, neb: null, stars: null, raf: 0, last: 0, t0: performance.now() };
   function galSize() {
     const css = Math.max(innerWidth, innerHeight), dpr = window.devicePixelRatio || 1;
-    return { nb: Math.min(1024, Math.max(640, Math.round(css * dpr * 0.8))), ss: Math.min(4096, Math.max(1024, Math.round(css * dpr))), dpr };
+    return { nb: Math.min(1024, Math.max(640, Math.round(css * dpr * 0.8))), ss: Math.min(2560, Math.max(1024, Math.round(css * dpr))), dpr };
   }
   function galStars() {
     const z = galSize(), cv = GAL.box.querySelector(".zg-gs");
-    cv.width = cv.height = z.ss; GAL.stars.draw(z.ss, z.ss, 0, Math.min(2, z.dpr));
+    if (cv.width !== z.ss) cv.width = cv.height = z.ss;
+    GAL.stars.draw(z.ss, z.ss, REDUCED ? 0 : (performance.now() - GAL.t0) / 1000, Math.min(2, z.dpr));
   }
   function galFrame(now) {
     GAL.raf = requestAnimationFrame(galFrame);
@@ -166,6 +158,7 @@ void main(){
     const z = galSize(), cv = GAL.box.querySelector(".zg-gn");
     if (cv.width !== z.nb) cv.width = cv.height = z.nb;
     GAL.neb.draw(z.nb, z.nb, REDUCED ? 0 : (now - GAL.t0) / 1000, 1);
+    galStars();                                                        /* tiny stars blink slowly */
   }
   const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   function startGalaxy(box) {
