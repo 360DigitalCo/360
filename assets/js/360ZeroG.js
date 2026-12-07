@@ -44,114 +44,146 @@
   }
 
 
-  /* ── Procedural Andromeda-style galaxy (no image). Float-precision shading
-        + dithering → smooth, no banding/grid. Square, centred, never stretched. ── */
-  function paintGalaxy(box) {
-    const old = box.querySelectorAll("canvas"); old.forEach((c) => c.remove());
-    const cssSize = Math.max(innerWidth, innerHeight);
-    const dpr = window.devicePixelRatio || 1;
-    const NB = 1280;                                                   /* nebula resolution (smooth field) */
-    const SS = Math.max(1536, Math.min(4096, Math.round(cssSize * dpr * 1.25))); /* star layer up to 4K */
-    const neb = document.createElement("canvas"); neb.width = neb.height = NB;
-    const stars = document.createElement("canvas"); stars.width = stars.height = SS;
-    [neb, stars].forEach((c) => { c.style.cssText = "position:absolute;inset:0;width:100%;height:100%"; box.appendChild(c); });
 
-    /* smooth value-noise tile (quintic interpolation — no creases) */
-    const T = 256, tile = new Float32Array(T * T);
-    let sd = 1234567; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
-    for (let i = 0; i < tile.length; i++) tile[i] = rnd();
-    const q5 = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-    const vn = (x, y) => {
-      const xi = Math.floor(x), yi = Math.floor(y), fx = q5(x - xi), fy = q5(y - yi);
-      const x0 = xi & 255, y0 = yi & 255, x1 = (x0 + 1) & 255, y1 = (y0 + 1) & 255;
-      const a = tile[y0 * T + x0], b = tile[y0 * T + x1], c = tile[y1 * T + x0], d = tile[y1 * T + x1];
-      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-    };
-    const fbm = (x, y) => 0.5 * vn(x, y) + 0.27 * vn(x * 2.03 + 17.1, y * 2.03 + 5.3) + 0.15 * vn(x * 4.1 + 3.7, y * 4.1 + 11.9) + 0.08 * vn(x * 8.3 + 29.3, y * 8.3 + 2.1);
-    const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-    const th0 = -33 * Math.PI / 180, ct = Math.cos(th0), st = Math.sin(th0);
-    const CX = -0.005, CY = -0.04, A = 1.15, Q = 0.32;
-    const ctx = neb.getContext("2d"), img = ctx.createImageData(NB, NB), D = img.data;
-    let row = 0;
-    function chunk() {
-      const end = Math.min(NB, row + 48);
-      for (; row < end; row++) {
-        for (let px = 0; px < NB; px++) {
-          const u = (px + 0.5) / NB * 2 - 1, v = (row + 0.5) / NB * 2 - 1;
-          const dx = u - CX, dy = v - CY, xp = dx * ct + dy * st, yp = -dx * st + dy * ct;
-          const xd = xp / A, yd = yp / (A * Q), rr = Math.sqrt(xd * xd + yd * yd), th = Math.atan2(yd, xd);
-          /* bulge + nucleus */
-          const rb = Math.sqrt((xp / 0.4) ** 2 + (yp / 0.3) ** 2);
-          const Ib = 1.5 * Math.exp(-3.3 * Math.pow(rb, 0.45)) + 2.2 * Math.exp(-((rb / 0.055) ** 2));
-          /* disk + spiral arms */
-          const arm = 0.5 + 0.5 * Math.cos(2 * (th + 3.1 * Math.log(rr + 0.06)) + 0.7);
-          const Id = Math.exp(-rr * 1.9) * sm(0, 0.1, rr) * (0.7 + 0.35 * arm) * (0.75 + 0.5 * fbm(xd * 9 + 21, yd * 9 + 4));
-          /* dust lanes (reddening, strongest on the near/lower side) */
-          const near = 0.5 + 0.5 * Math.max(-1, Math.min(1, yd / Math.max(rr, 0.001)));
-          const ph = th + 3.1 * Math.log(rr + 0.06), n1 = fbm(Math.cos(ph) * 2.2 + 5, Math.sin(ph) * 2.2 + Math.log(rr + 0.05) * 6 + 9), n2 = fbm(xd * 14 + 40, yd * 14 + 7);
-          const ring = Math.exp(-(((rr - 0.4) / 0.09) ** 2)) * 0.9 + Math.exp(-(((rr - 0.62) / 0.12) ** 2)) * 0.7 + Math.exp(-(((rr - 0.9) / 0.15) ** 2)) * 0.5;
-          const lanes = (Math.pow(arm, 2.4) * 0.8 + ring) * sm(0.14, 0.34, rr) * (1 - sm(0.95, 1.25, rr));
-          const tau = lanes * (0.45 + 1.0 * near) * (0.35 + 1.3 * n1) * (0.7 + 0.6 * n2);
-          /* colours */
-          const k = sm(0, 0.6, rr), bl = sm(0.45, 1.0, rr) * (0.45 + 0.55 * arm);
-          let dr = 255 + (214 - 255) * k, dg = 236 + (166 - 236) * k, db = 205 + (122 - 205) * k;
-          dr += (120 - dr) * bl; dg += (136 - dg) * bl; db += (210 - db) * bl;
-          let r = Ib * 255 + Id * dr * 1.15, g = Ib * 238 + Id * dg * 1.15, b = Ib * 205 + Id * db * 1.15;
-          /* faint outer halo */
-          const hl = Math.exp(-Math.sqrt((xp / 1.5) ** 2 + (yp / 0.62) ** 2) * 2.4) * 0.22;
-          r += hl * 120; g += hl * 130; b += hl * 175;
-          /* reddening dust */
-          r *= Math.exp(-tau * 0.7); g *= Math.exp(-tau * 1.25); b *= Math.exp(-tau * 2.1);
-          const wm = 1 - bl * 0.8; g *= 1 - 0.06 * wm; b *= 1 - 0.2 * wm;
-          /* pink star-forming knots on the outer arms */
-          const hh = sm(0.8, 0.9, fbm(xd * 55 + 70, yd * 55 + 13)) * sm(0.4, 0.8, rr) * (1 - sm(1.0, 1.3, rr)) * (0.4 + 0.6 * arm);
-          r += hh * 250; g += hh * 70; b += hh * 120;
-          /* companion galaxies */
-          const m1 = Math.sqrt(((u + 0.62) / 0.045) ** 2 + ((v + 0.07) / 0.036) ** 2), I1 = Math.exp(-m1 * m1 * 0.5) * 1.6 + Math.exp(-m1 * 0.7) * 0.22;
-          const ex = u - 0.56, ey = v - 0.66, ex2 = ex * 0.94 + ey * 0.34, ey2 = -ex * 0.34 + ey * 0.94;
-          const m2 = Math.sqrt((ex2 / 0.1) ** 2 + (ey2 / 0.06) ** 2), I2 = Math.exp(-m2 * m2 * 0.4) * 0.8 + Math.exp(-m2 * 0.8) * 0.12;
-          r += (I1 + I2) * 255; g += (I1 + I2) * 238; b += (I1 + I2) * 210;
-          /* filmic tone map → un-premultiplied RGBA so the sky behind shows through */
-          r = 1 - Math.exp(-r / 255 * 0.95); g = 1 - Math.exp(-g / 255 * 0.95); b = 1 - Math.exp(-b / 255 * 0.95);
-          const m = Math.max(r, g, b), i = (row * NB + px) * 4, nz = Math.random() - 0.5;
-          if (m < 1e-4) { D[i + 3] = 0; continue; }
-          D[i] = r / m * 255 + nz; D[i + 1] = g / m * 255 + nz; D[i + 2] = b / m * 255 + nz; D[i + 3] = m * 255 + Math.random() - 0.5;
-        }
-      }
-      if (row < NB) setTimeout(chunk, 0);
-      else { ctx.putImageData(img, 0, 0); drawStars(); box.classList.add("loaded"); }
-    }
-    function drawStars() {
-      const c = stars.getContext("2d"); c.clearRect(0, 0, SS, SS);
-      const R = (() => { let s2 = 360; return () => { s2 = (s2 * 1664525 + 1013904223) >>> 0; return s2 / 4294967296; }; })();
-      const cols = [[205, 222, 255], [255, 255, 255], [255, 238, 205], [255, 190, 140], [150, 185, 255]], wt = [0.34, 0.28, 0.16, 0.12, 0.10];
-      const pick = () => { let r = R(), k = 0; while (k < 4 && (r -= wt[k]) > 0) k++; return cols[k]; };
-      const sc = SS / 2, N = Math.round(SS * SS / 650);
-      for (let i = 0; i < N; i++) {
-        const u = R() * 2 - 1, v = R() * 2 - 1, dx = u - CX, dy = v - CY;
-        const xd = (dx * ct + dy * st) / A, yd = (-dx * st + dy * ct) / (A * Q), rr = Math.sqrt(xd * xd + yd * yd);
-        if (R() > 0.55 + 0.45 * Math.exp(-rr * 1.2)) continue;
-        const x = (u + 1) * sc, y = (v + 1) * sc, p = R(), col = pick().join(",");
-        const r = p > 0.9985 ? 3.4 : p > 0.992 ? 1.9 : p > 0.95 ? 1.15 : 0.55 + R() * 0.45;
-        const px = r * (SS / (cssSize * dpr));                                        /* scale with resolution */
-        if (px > 1.4) {
-          const g = c.createRadialGradient(x, y, 0, x, y, px * 3.2);
-          g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(0.3, `rgba(${col},.55)`); g.addColorStop(1, `rgba(${col},0)`);
-          c.fillStyle = g; c.beginPath(); c.arc(x, y, px * 3.2, 0, 6.2832); c.fill();
-          if (p > 0.9985) {                                                /* diffraction spikes */
-            c.strokeStyle = `rgba(${col},.45)`; c.lineWidth = Math.max(1, px * 0.18);
-            const L = px * 11; c.beginPath(); c.moveTo(x - L, y); c.lineTo(x + L, y); c.moveTo(x, y - L); c.lineTo(x, y + L); c.stroke();
-          }
-        } else {
-          c.fillStyle = `rgba(${col},${0.35 + R() * 0.6})`; c.beginPath(); c.arc(x, y, Math.max(0.45, px * 0.62), 0, 6.2832); c.fill();
-        }
-      }
-    }
-    chunk();
+  /* ── Procedural Andromeda galaxy — GPU shader (no image, no load wait).
+        Draws on the very first frame; the arms/dust swirl very slowly. ── */
+  const GL_VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
+  const GL_COMMON = `precision highp float;
+uniform vec2 uRes;uniform float uT;uniform float uK;
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);
+ float a=hash(i),b=hash(i+vec2(1.,0.)),c=hash(i+vec2(0.,1.)),d=hash(i+vec2(1.,1.));
+ return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+const mat2 RM=mat2(.8,.6,-.6,.8);
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=RM*p*2.03+vec2(17.1,5.3);a*=.5;}return s/.97;}
+float sm(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
+const float CT=.83867,ST=-.54464;
+vec2 diskP(vec2 P){vec2 d=P-vec2(-.005,-.04);return vec2(d.x*CT+d.y*ST,-d.x*ST+d.y*CT);}
+`;
+  const GL_NEB = GL_COMMON + `
+void main(){
+ vec2 P=gl_FragCoord.xy/uRes*2.-1.;P.y=-P.y;
+ vec2 q=diskP(P);float xp=q.x,yp=q.y;
+ vec2 dd=vec2(xp/1.15,yp/(1.15*.32));float rr=length(dd),th=atan(dd.y,dd.x);
+ float om=.0025/(.25+rr),thR=th+om*uT;                    /* slow differential rotation */
+ vec2 fr=rr*vec2(cos(thR),sin(thR));
+ float ph=thR+3.1*log(rr+.06)+.7,arm=.5+.5*cos(2.*ph);
+ /* bulge + nucleus */
+ float rb=length(vec2(xp/.4,yp/.3));
+ float Ib=1.3*exp(-3.1*pow(rb,.45))+2.2*exp(-pow(rb/.05,2.));
+ /* disk */
+ float Id=exp(-rr*1.8)*sm(0.,.1,rr)*(.7+.4*arm)*(.72+.55*fbm(fr*9.+21.));
+ /* dust */
+ float near=.5+.5*clamp(dd.y/max(rr,.001),-1.,1.);
+ float n1=fbm(vec2(cos(ph)*2.2+5.,sin(ph)*2.2+log(rr+.05)*6.+9.));
+ float n2=fbm(fr*15.+40.);
+ float fil=fbm(vec2(cos(ph)*5.+2.,sin(ph)*5.+log(rr+.05)*15.));
+ float ring=exp(-pow((rr-.4)/.09,2.))*.9+exp(-pow((rr-.62)/.12,2.))*.7+exp(-pow((rr-.9)/.15,2.))*.5;
+ float lm=sm(.14,.34,rr)*(1.-sm(.95,1.25,rr));
+ float lanes=(pow(arm,2.4)*.8+ring)*lm;
+ float tau=lanes*(.45+near)*(.3+1.4*n1)*(.7+.6*n2)+sm(.58,.78,fil)*lm*(.35+.5*near);
+ /* colours: cream core → amber → blue/violet outer */
+ float k=sm(0.,.6,rr),bl=sm(.45,1.05,rr)*(.45+.55*arm);
+ vec3 dc=mix(vec3(1.,.93,.78),vec3(.88,.62,.42),k);
+ dc=mix(dc,vec3(.45,.55,.95),bl);
+ dc=mix(dc,vec3(.62,.40,.90),sm(.8,1.25,rr)*.55);
+ vec3 L=vec3(1.,.93,.78)*Ib+dc*Id*1.1;
+ /* halo with teal/violet fringe */
+ float hl=exp(-length(vec2(xp/1.5,yp/.62))*2.3)*.3;
+ L+=hl*mix(vec3(.38,.5,.75),vec3(.55,.35,.8),n2);
+ L*=vec3(exp(-tau*.7),exp(-tau*1.2),exp(-tau*2.0));
+ float wm=1.-bl*.8;L.g*=1.-.05*wm;L.b*=1.-.18*wm;
+ /* blue star clusters + pink/magenta HII knots on the arms */
+ float cl=sm(.72,.86,fbm(fr*80.+7.))*arm*sm(.3,.9,rr)*(1.-sm(1.1,1.4,rr));
+ L+=vec3(.55,.7,1.)*cl*.55;
+ float hh=sm(.8,.9,fbm(fr*95.+13.))*sm(.4,.8,rr)*(1.-sm(1.,1.3,rr))*(.4+.6*arm);
+ L+=mix(vec3(1.,.28,.5),vec3(1.,.5,.35),n2)*hh*.7;
+ /* amber glow along dust-lane rims */
+ L+=vec3(.9,.45,.18)*lanes*Id*.35*(1.-near*.5);
+ /* companions */
+ float m1=length(vec2((P.x+.62)/.045,(P.y+.07)/.036));
+ float I1=exp(-m1*m1*.5)*1.8+exp(-m1*.7)*.28;
+ vec2 e=P-vec2(.56,.66);vec2 e2=vec2(e.x*.94+e.y*.34,-e.x*.34+e.y*.94);
+ float m2=length(vec2(e2.x/.1,e2.y/.06));
+ float I2=exp(-m2*m2*.4)*.9+exp(-m2*.8)*.14;
+ L+=vec3(1.,.93,.82)*(I1+I2)*.8;
+ /* faint coloured space nebulae (violet / blue / rose) */
+ L+=vec3(.30,.10,.42)*sm(.45,.9,fbm(P*1.4+vec2(3.,8.)))*.14;
+ L+=vec3(.06,.2,.5)*sm(.5,.9,fbm(P*1.1+vec2(11.,2.)))*.13;
+ L+=vec3(.5,.14,.25)*sm(.55,.95,fbm(P*1.8+vec2(25.,4.)))*.08;
+ /* filmic tone-map (brighter) → premultiplied RGBA */
+ vec3 c=1.-exp(-L*1.35);
+ c+=(hash(gl_FragCoord.xy+fract(uT))-.5)/255.;         /* dither: no banding */
+ c=clamp(c,0.,1.);
+ gl_FragColor=vec4(c,max(c.r,max(c.g,c.b)));
+}`;
+  const GL_STARS = GL_COMMON + `
+vec3 sc(float k){if(k<.34)return vec3(.8,.87,1.);if(k<.62)return vec3(1.);if(k<.78)return vec3(1.,.93,.78);if(k<.9)return vec3(1.,.74,.55);return vec3(.59,.72,1.);}
+vec4 layer(vec2 P,float scale,float dens,float sig,float br,float seed,float spk){
+ vec2 g=(P*.5+.5)*scale,id=floor(g),f=fract(g);
+ vec2 pc=((id+.5)/scale)*2.-1.;vec2 dq=diskP(pc);float rr=length(vec2(dq.x/1.15,dq.y/(1.15*.32)));
+ if(hash(id+seed)>dens*(.55+.45*exp(-rr*1.2)))return vec4(0.);
+ vec2 pos=vec2(hash(id+seed+3.1),hash(id+seed+7.7))*.5+.25;
+ float cellPx=uRes.x/scale;vec2 d=(f-pos)*cellPx;
+ float b=(.25+.75*pow(hash(id+seed+1.9),2.5))*br;
+ float s=sig*uK*(.7+.6*hash(id+seed+9.3));
+ float a=b*exp(-dot(d,d)/(2.*s*s))+b*.22*exp(-length(d)/(s*4.));
+ if(spk>0.&&b>.55*br){a+=b*.5*(exp(-abs(d.y)/(.6*uK))*exp(-abs(d.x)/(s*9.))+exp(-abs(d.x)/(.6*uK))*exp(-abs(d.y)/(s*9.)));}
+ return vec4(sc(hash(id+seed+5.5))*a,a);
+}
+void main(){
+ vec2 P=gl_FragCoord.xy/uRes*2.-1.;P.y=-P.y;
+ vec4 s=layer(P,330.,.24,.55,.85,1.,0.)+layer(P,150.,.16,.75,1.,50.,0.)+layer(P,56.,.07,1.1,1.25,90.,1.);
+ float a=min(1.,max(s.a,max(s.r,max(s.g,s.b))));
+ gl_FragColor=vec4(min(s.rgb,vec3(a)),a);
+}`;
+  function mkGL(cv, fs) {
+    const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+    if (!gl) return null;
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(o)); return null; } return o; };
+    const v = sh(gl.VERTEX_SHADER, GL_VS), f = sh(gl.FRAGMENT_SHADER, fs); if (!v || !f) return null;
+    const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); gl.useProgram(p);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(p, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = { r: gl.getUniformLocation(p, "uRes"), t: gl.getUniformLocation(p, "uT"), k: gl.getUniformLocation(p, "uK") };
+    return { draw(w, h, t, k) { gl.viewport(0, 0, w, h); gl.uniform2f(U.r, w, h); gl.uniform1f(U.t, t); gl.uniform1f(U.k, k); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
+  }
+  const GAL = { box: null, neb: null, stars: null, raf: 0, last: 0, t0: performance.now() };
+  function galSize() {
+    const css = Math.max(innerWidth, innerHeight), dpr = window.devicePixelRatio || 1;
+    return { nb: Math.min(1024, Math.max(640, Math.round(css * dpr * 0.8))), ss: Math.min(4096, Math.max(1024, Math.round(css * dpr))), dpr };
+  }
+  function galStars() {
+    const z = galSize(), cv = GAL.box.querySelector(".zg-gs");
+    cv.width = cv.height = z.ss; GAL.stars.draw(z.ss, z.ss, 0, Math.min(2, z.dpr));
+  }
+  function galFrame(now) {
+    GAL.raf = requestAnimationFrame(galFrame);
+    if (!on || document.hidden || !document.body.classList.contains("dark")) return;
+    if (now - GAL.last < 66) return;                                   /* ~15 fps is plenty for a barely-moving swirl */
+    GAL.last = now;
+    const z = galSize(), cv = GAL.box.querySelector(".zg-gn");
+    if (cv.width !== z.nb) cv.width = cv.height = z.nb;
+    GAL.neb.draw(z.nb, z.nb, REDUCED ? 0 : (now - GAL.t0) / 1000, 1);
+  }
+  const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function startGalaxy(box) {
+    if (GAL.box === box && GAL.raf) return;
+    box.innerHTML = '<canvas class="zg-gn"></canvas><canvas class="zg-gs"></canvas>';
+    box.querySelectorAll("canvas").forEach((c) => { c.style.cssText = "position:absolute;inset:0;width:100%;height:100%"; });
+    GAL.box = box;
+    GAL.neb = mkGL(box.querySelector(".zg-gn"), GL_NEB);
+    GAL.stars = mkGL(box.querySelector(".zg-gs"), GL_STARS);
+    if (!GAL.neb || !GAL.stars) { console.warn("WebGL unavailable — galaxy disabled"); return; }
+    galStars();
+    const z = galSize(), cv = box.querySelector(".zg-gn"); cv.width = cv.height = z.nb;
+    GAL.neb.draw(z.nb, z.nb, 0, 1);                                    /* first frame: synchronous, zero wait */
+    box.classList.add("loaded");
+    GAL.raf = requestAnimationFrame(galFrame);
   }
   let galTimer = 0;
-  window.addEventListener("resize", () => { clearTimeout(galTimer); galTimer = setTimeout(() => { const b = document.querySelector("#zg-space .zg-galimg"); if (b && on) { b.classList.remove("loaded"); paintGalaxy(b); } }, 400); });
+  window.addEventListener("resize", () => { clearTimeout(galTimer); galTimer = setTimeout(() => { if (GAL.stars) galStars(); }, 250); });
   function buildSpace() {
     lens();
     if (space && document.body.contains(space)) return;
@@ -167,7 +199,7 @@
     }
     space.innerHTML = '<div class="zg-galimg"></div>' + h;
     document.body.prepend(space);
-    try { paintGalaxy(space.querySelector(".zg-galimg")); } catch (e) { console.warn("galaxy", e); }
+    try { startGalaxy(space.querySelector(".zg-galimg")); } catch (e) { console.warn("galaxy", e); }
   }
   const rnd = (a, b) => (Math.random() * (b - a) + a).toFixed(1);
 
