@@ -2599,6 +2599,21 @@ try{const l=document.getElementById("dzl");if(l){const b=document.createElement(
 const KEY="twisted-skins-v1",CNAME="Custom Interceptor";
 const RAR={c:{n:"Common",col:"#9fb3aa",ref:150},r:{n:"Rare",col:"#4aa3ff",ref:500},e:{n:"Epic",col:"#b36bff",ref:1500},l:{n:"Legendary",col:"#ffc83d",ref:5000}};
 const FIN={gloss:{sh:90,sp:0x777777},matte:{sh:6,sp:0x1a1a1a},metal:{sh:170,sp:0xcfd6da},chrome:{sh:320,sp:0xffffff},neon:{sh:90,sp:0x777777,em:.55},holo:{sh:140,sp:0xffffff,holo:1}};
+const PAT={stripe:"{float s=fract((vPp.x+vPp.y*.9)*.32);diffuseColor.rgb=mix(diffuseColor.rgb,c2,step(.5,s));}",
+plaid:"{float a=step(.55,fract(vPp.x*.3)),b=step(.55,fract((vPp.y+vPp.z)*.3));diffuseColor.rgb=mix(diffuseColor.rgb,c2,.5*a+.5*b-.25*a*b);}",
+snow:"{vec3 q=vPp*2.0,f=fract(q)-.5;float r=h3(floor(q));float on=step(.55,r)*step(length(f),.2+.12*r);diffuseColor.rgb=mix(diffuseColor.rgb,c2,on);}",
+confetti:"{vec3 q=vPp*1.5,f=fract(q)-.5;float r=h3(floor(q));float on=step(.5,r)*step(max(abs(f.x),abs(f.y+f.z)),.22);vec3 cc=.55+.45*cos(6.2832*(r*3.+vec3(0.,.33,.67)));diffuseColor.rgb=mix(diffuseColor.rgb,cc,on);}",
+sparkle:"{vec3 q=vPp*3.0,f=fract(q)-.5;float r=h3(floor(q));float on=step(.82,r)*step(length(f),.16);diffuseColor.rgb=mix(diffuseColor.rgb,c2,on);lon=on*.6;lcol=c2;}",
+ribbon:"{float rb=max(step(abs(vPp.z),.55),step(abs(vPp.x-1.2),.55));diffuseColor.rgb=mix(diffuseColor.rgb,c2,rb);}",
+lights:"{float u=(vPp.x+vPp.z)*1.1,w=vPp.y*.6;float cx=fract(u)-.5,cy=fract(w)-.5;float on=step(length(vec2(cx,cy)*.9),.16);vec3 cc=.5+.5*cos(6.2832*(h3(vec3(floor(u),floor(w),0.))+vec3(0.,.33,.67)));diffuseColor.rgb=mix(diffuseColor.rgb,cc,on);lon=on;lcol=cc;}"};
+function patch(m,sk){const c2=new THREE.Color(sk.a);m.onBeforeCompile=sh=>{sh.uniforms.c2={value:c2};sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vPp;").replace("#include <begin_vertex>","#include <begin_vertex>\nvPp=position;");sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vPp;uniform vec3 c2;float h3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}").replace("#include <color_fragment>","#include <color_fragment>\nfloat lon=0.;vec3 lcol=vec3(0.);\n"+PAT[sk.p]).replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=lcol*lon*.9;")};m.customProgramCacheKey=()=>"sk"+sk.p;m.needsUpdate=true}
+function decor(g,sk,L,W,H){const e=sk.ev;if(!e)return;const gr=new THREE.Group(),M=(c,s)=>new THREE.MeshPhongMaterial({color:c,shininess:s||60}),RD=M(0xc4161c),GN=M(0x1f7a35),BR=M(0x6a4a2a);g.add(gr);
+const ball=(m,x,y,z,sx,sy,sz)=>{const q=new THREE.Mesh(SPH,m);q.scale.set(sx,sy||sx,sz||sx);q.position.set(x,y,z);q.castShadow=true;gr.add(q);return q};
+if(e=="xms"){for(const z of[-1,1]){const x=L*.1,zz=z*W*.28;lg(gr,x,H,zz,x-.3,H+1.4,zz*1.15,.09,BR);lg(gr,x-.15,H+.7,zz*1.05,x+.5,H+1.2,zz*1.2,.07,BR);lg(gr,x-.3,H+1.4,zz*1.15,x-.8,H+2,zz*1.4,.07,BR)}
+ball(RD,L/2+.45,H*.3,0,.35);const w=new THREE.Mesh(new THREE.TorusGeometry(.9,.22,8,22),GN);w.position.set(L/2+.35,H*.55,0);w.rotation.y=Math.PI/2;gr.add(w);ball(RD,L/2+.6,H*.55-.9,0,.25,.2,.35);ball(RD,L/2+.55,H*.55+.35,.5,.14);ball(RD,L/2+.55,H*.55-.3,-.55,.14)}
+else if(e=="nye"){const x=-L*.1;lg(gr,x,H,0,x,H+1.7,0,.06,BR);ball(new THREE.MeshPhongMaterial({color:0xffd75a,emissive:0xffa820,shininess:120}),x,H+2.2,0,.55);const r=new THREE.Mesh(new THREE.TorusGeometry(.8,.05,6,24),M(0xe6b422,120));r.position.set(x,H+2.2,0);r.rotation.x=Math.PI/2;gr.add(r)}
+else if(e=="hal"){const x=L*.1;ball(M(0xff7a00,40),x,H+.6,0,.9,.75,.9);lg(gr,x,H+1.15,0,x+.1,H+1.6,0,.1,GN)}
+}
 const SK=[
 {id:"gun",n:"Gunmetal",r:"c",c:"#5b6670",a:"#2c3338",f:"gloss"},
 {id:"haz",n:"Hazard Orange",r:"c",c:"#d9731a",a:"#3a2410",f:"gloss"},
@@ -2630,10 +2645,15 @@ const EV=[
 {id:"thx",n:"Thanksgiving",s:[11,15],e:[11,30],col:"#d98a2b",d:"Harvest colors for the long drive home.",sk:[
  ["Harvest Orange","r","#c8651b","#4a2208","gloss"],["Pilgrim Brown","r","#5a3d26","#2a1a0e","matte"],["Cornucopia","e","#b8872e","#5a2a10","metal"],["Golden Feast","l","#e6b422","#8a3a10","chrome"]]},
 {id:"xms",n:"Christmas",s:[12,1],e:[12,31],col:"#e8c44a",d:"Holly, sleighs and snow on the plains.",sk:[
- ["Holly Jolly","r","#0f6b2f","#8a0f1a","gloss"],["Santa's Sleigh","r","#c4161c","#f5f5f5","gloss"],["Frostbite","e","#bfe8ff","#3a7fb0","metal"],["Aurora Snow","l","#3dffb0","#102a4a","holo"]]},
+ ["Holly Jolly","r","#0f6b2f","#8a0f1a","gloss"],["Santa's Sleigh","r","#c4161c","#f5f5f5","gloss"],["Frostbite","e","#bfe8ff","#3a7fb0","metal"],["Aurora Snow","l","#3dffb0","#102a4a","holo"],["Candy Cane","r","#f5f5f5","#c4161c","gloss","stripe"],["Ugly Sweater","r","#b3122e","#0f6b2f","matte","plaid"],["Gift Wrapped","e","#c4161c","#e6b422","gloss","ribbon"],["Snowfall","e","#cfe6f5","#ffffff","gloss","snow"],["Winter Lights","l","#0b2a1a","#ffffff","neon","lights"]]},
 {id:"nye",n:"New Year's",s:[12,26],e:[1,7],col:"#ffc83d",d:"Ring in the year in style.",sk:[
- ["Midnight Toast","r","#1a1a2e","#e6b422","gloss"],["Champagne Gold","e","#f2d488","#8a6a1a","chrome"],["Confetti Burst","e","#ff44cc","#44ccff","holo"],["Fireworks Finale","l","#ff2fd6","#00e5ff","neon"]]}];
-for(const e of EV)e.sk.forEach((q,i)=>SK.push({id:e.id+i,n:q[0],r:q[1],c:q[2],a:q[3],f:q[4],ev:e.id}));
+ ["Midnight Toast","r","#1a1a2e","#e6b422","gloss"],["Champagne Gold","e","#f2d488","#8a6a1a","chrome"],["Confetti Burst","e","#ff44cc","#44ccff","holo"],["Fireworks Finale","l","#ff2fd6","#00e5ff","neon"],["Countdown","r","#101018","#e6b422","gloss","stripe"],["Sparkling Cider","e","#f2d488","#fff7d0","metal","sparkle"],["Midnight Confetti","e","#14142a","#ffffff","gloss","confetti"],["Ball Drop","l","#0a0a20","#ffd75a","neon","sparkle"]]},
+{id:"win",n:"Winter",s:[12,21],e:[3,19],col:"#9fd6ff",d:"Ice, frost and cold fronts.",sk:[["Ice Storm","r","#cfe9f7","#5a8fb0","metal"],["Blizzard","r","#eef3f6","#aab8c2","gloss","snow"],["Whiteout","e","#dfe9ef","#ffffff","matte","snow"],["Glacier","l","#7fd6ff","#1a4a6a","chrome"]]},
+{id:"spr",n:"Spring",s:[3,20],e:[6,20],col:"#7fd05a",d:"Fresh bloom after the last frost.",sk:[["Fresh Bloom","r","#ff9fc8","#4a9a3a","gloss"],["Spring Rain","r","#6fb8e8","#2a5a7a","gloss"],["Wildflower","e","#4a9a3a","#ffffff","gloss","confetti"],["Rainbow","l","#ff6fa8","#3a1a5a","holo"]]},
+{id:"sum",n:"Summer",s:[6,21],e:[9,21],col:"#ffb02e",d:"Heat, sun and monster supercells.",sk:[["Beach Day","r","#38bdf0","#f5e6b0","gloss"],["Sunset Cruise","r","#ff7a3a","#8a2a5a","gloss"],["Heat Wave","e","#ff4a1a","#ffd23a","neon","stripe"],["Tropical Storm","l","#00d0b0","#ff2fa0","neon"]]},
+{id:"aut",n:"Autumn",s:[9,22],e:[12,20],col:"#d9731a",d:"Falling leaves and flannel.",sk:[["Flannel","r","#a8321a","#2a2a2a","matte","plaid"],["Fallen Leaves","r","#c8651b","#5a2a0a","gloss","confetti"],["Harvest Moon","e","#e8a22a","#3a2a5a","metal"],["Ember Glow","l","#ff6a1a","#3a0a0a","neon"]]},
+{id:"lny",n:"Lunar New Year",s:[1,21],e:[2,20],col:"#ff3a2a",d:"Red and gold for a lucky year.",sk:[["Lucky Red","r","#c4161c","#e6b422","gloss"],["Golden Dragon","e","#e6b422","#c4161c","chrome","sparkle"],["Lantern Festival","l","#c4161c","#ffd23a","neon","lights"]]}];
+for(const e of EV)e.sk.forEach((q,i)=>SK.push({id:e.id+i,n:q[0],r:q[1],c:q[2],a:q[3],f:q[4],p:q[5],ev:e.id}));
 const EVM={};EV.forEach(e=>EVM[e.id]=e);
 const SKM={};SK.forEach(s=>SKM[s.id]=s);
 const CASES=[
@@ -2643,13 +2663,16 @@ const CASES=[
 let DEVALL=false;
 const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],ds=a=>MN[a[0]-1]+" "+a[1];
 function evOn(e){if(DEVALL)return true;const n=new Date(),v=(n.getMonth()+1)*100+n.getDate(),s=e.s[0]*100+e.s[1],t=e.e[0]*100+e.e[1];return s<=t?v>=s&&v<=t:v>=s||v<=t}
+function evWin(e){const n=new Date(),t0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),wr=e.s[0]*100+e.s[1]>e.e[0]*100+e.e[1];let nx=null;for(let y=n.getFullYear()-1;y<=n.getFullYear()+1;y++){const s=new Date(y,e.s[0]-1,e.s[1]),en=new Date(wr?y+1:y,e.e[0]-1,e.e[1]);if(t0>=s&&t0<=en)return{on:1,d:Math.round((en-t0)/864e5)+1};if(s>t0&&(!nx||s<nx))nx=s}return{on:0,d:Math.round((nx-t0)/864e5)}}
+const dl=e=>{const w=evWin(e);return w.on?(w.d==1?"last day":w.d+" days left"):(w.d==1?"starts tomorrow":"starts in "+w.d+" days")};
+const todayS=()=>new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"});
 const evCase=e=>({id:"ev_"+e.id,n:e.n+" Case",p:7500,w:{r:55,e:33,l:12},pool:SK.filter(s=>s.ev==e.id)});
 const allCases=()=>CASES.concat(EV.map(evCase));
 let S={inv:{},eq:{},opened:0};
 try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d&&d.inv){S.inv=d.inv||{};S.eq=d.eq||{};S.opened=d.opened||0}}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const isInt=v=>!!v&&(!!v.icp||v.n===CNAME);
-const ownedInts=()=>{try{return VEH.filter(v=>isInt(v)&&v.n!=="UDominator 3"&&ov.includes(v.n))}catch(e){return[]}};
+const ownedInts=()=>{try{return VEH.filter(v=>ov.includes(v.n))}catch(e){return[]}};
 /* ---- applying a skin to the model ---- */
 const MC={},HOLO=[];let hraf=0;
 const hex=c=>"#"+new THREE.Color(c).getHexString();
@@ -2658,6 +2681,7 @@ function skinMat(sk,f){const k=sk.id+"|"+f;if(MC[k])return MC[k];const fin=FIN[s
  const m=new THREE.MeshPhongMaterial({color:col,shininess:fin.sh,specular:fin.sp});
  if(fin.em)m.emissive=col.clone().multiplyScalar(fin.em);
  if(fin.holo){HOLO.push({m,f});if(!hraf)hraf=requestAnimationFrame(holoLoop)}
+ if(sk.p&&f==1)patch(m,sk);
  return MC[k]=m}
 function holoLoop(t){hraf=requestAnimationFrame(holoLoop);const h=(t*.00012)%1;for(const o of HOLO){o.m.color.setHSL((h+(o.f==1?0:.5))%1,.85,o.f==1?.58:.22);o.m.emissive.setHSL((h+(o.f==1?0:.5))%1,.85,o.f==1?.2:.05)}}
 function dark(c,f){return "#"+new THREE.Color(c).multiplyScalar(f).getHexString()}
@@ -2668,7 +2692,7 @@ function applySkin(g,sk,cands){const map=new Map();
   const out=ms.map(m=>{const f=map.get(m);if(f!=null){ch=true;return skinMat(sk,f)}return m});if(ch)o.material=arr?out:out[0]})}
 const _m=mkVeh;
 mkVeh=function(L,W,H,c,o){const g=_m.apply(this,arguments);
- try{if(o&&o.sk&&o.nm&&o.nm!=="UDominator 3"&&isInt({icp:1,n:o.nm})&&(o.nm===CNAME||(VEH.find(v=>v.n==o.nm)||{}).icp)){const sk=SKM[S.eq[o.nm]];if(sk&&S.inv[sk.id])applySkin(g,sk,bodyColors(c,o))}}catch(e){console.error("skin",e)}
+ try{if(o&&o.sk&&o.nm){const sk=SKM[S.eq[o.nm]];if(sk&&S.inv[sk.id]&&(sk.ev||o.nm===CNAME||(VEH.find(v=>v.n==o.nm)||{}).icp)){applySkin(g,sk,bodyColors(c,o));try{decor(g,sk,L,W,H)}catch(e){console.error("decor",e)}}}}catch(e){console.error("skin",e)}
  return g};
 function refresh(){try{if(typeof GV!="undefined"&&GV)GV.v=null}catch(e){}try{if(window.PV)PV.v=null}catch(e){}}
 /* ---- UI ---- */
@@ -2696,24 +2720,29 @@ const st=document.createElement("style");st.textContent=`
 #skm #skr{min-height:22px;margin-top:8px;font-weight:700}
 `;document.head.appendChild(st);
 const ov2=document.createElement("div");ov2.id="skm";document.body.appendChild(ov2);
-let target="",rolling=false;
+let target="",rolling=false,TI=true;
 const money=n=>"$"+Math.floor(n).toLocaleString();
 const sw=s=>s.f=="holo"?"holo":"";
 const swStyle=s=>s.f=="holo"?"":"background:linear-gradient(135deg,"+s.c+" 0%,"+s.c+" 55%,"+(s.a||s.c)+" 55%,"+(s.a||s.c)+" 100%)";
 function odds(w){const t=Object.values(w).reduce((a,b)=>a+b,0);return Object.keys(RAR).filter(k=>w[k]).map(k=>"<span style='color:"+RAR[k].col+"'>"+RAR[k].n+" "+Math.round(w[k]/t*1000)/10+"%</span>").join("")}
-function tile(s,eqId,ints){const n=S.inv[s.id]||0,R=RAR[s.r];return "<button class='sc"+(n?"":" no")+(eqId==s.id?" eq":"")+"' style='border-color:"+R.col+"' data-sk='"+s.id+"'"+(n&&ints.length?"":" disabled")+"><div class='sw "+sw(s)+"' style='"+swStyle(s)+"'></div><div class=sb><b>"+(n?s.n:"???")+"</b><em style='color:"+R.col+"'>"+R.n+" · "+s.f+"</em><em>"+(n?(eqId==s.id?"Equipped":"x"+n+(ints.length?" · tap to equip":"")):"Not found yet")+"</em></div></button>"}
-function evCard(e){const act=evOn(e),c=evCase(e);return "<div class=cc style='border-color:"+(act?e.col:"rgba(255,255,255,.1)")+";"+(act?"":"opacity:.7")+"'><b style='color:"+e.col+"'>"+e.n+" Case</b><small>"+e.d+"</small><div class=od>"+odds(c.w)+"</div>"+(act?"<button class=bt data-case='"+c.id+"'"+(rolling||cash<c.p?" disabled":"")+">Buy and open · "+money(c.p)+"</button><small style='color:"+e.col+"'>In season: "+ds(e.s)+" to "+ds(e.e)+"</small>":"<button class='bt g' disabled>Out of season</button><small>Returns "+ds(e.s)+" to "+ds(e.e)+"</small>")+"</div>"}
-function render(keep){const ints=ownedInts();if(!ints.some(v=>v.n==target)){let cu=null;try{cu=VEH[sv]}catch(e){}target=(isInt(cu)&&ints.includes(cu)?cu.n:(ints[0]||{}).n)||""}
+function tile(s,eqId,ints){const n=S.inv[s.id]||0,R=RAR[s.r];return "<button class='sc"+(n?"":" no")+(eqId==s.id?" eq":"")+"' style='border-color:"+R.col+"' data-sk='"+s.id+"'"+(n&&(s.ev?ints.length:TI)?"":" disabled")+"><div class='sw "+sw(s)+"' style='"+swStyle(s)+"'></div><div class=sb><b>"+(n?s.n:"???")+"</b><em style='color:"+R.col+"'>"+R.n+" · "+s.f+"</em><em>"+(n?(eqId==s.id?"Equipped":"x"+n+((s.ev?ints.length:TI)?" · tap to equip":" · interceptors only")):"Not found yet")+"</em></div></button>"}
+function evCard(e){const act=evOn(e),c=evCase(e);return "<div class=cc style='border-color:"+(act?e.col:"rgba(255,255,255,.1)")+";"+(act?"":"opacity:.7")+"'><b style='color:"+e.col+"'>"+e.n+" Case</b><small>"+e.d+"</small><div class=od>"+odds(c.w)+"</div>"+(act?"<button class=bt data-case='"+c.id+"'"+(rolling||cash<c.p?" disabled":"")+">Buy and open · "+money(c.p)+"</button><small style='color:"+e.col+"'>In season: "+ds(e.s)+" to "+ds(e.e)+" · "+dl(e)+"</small>":"<button class='bt g' disabled>Out of season</button><small>Returns "+ds(e.s)+" to "+ds(e.e)+" · "+dl(e)+"</small>")+"</div>"}
+function cal(){const m=new Date().getMonth()+1,cov=e=>{const a=e.s[0],b=e.e[0],r=[];if(a<=b){for(let i=a;i<=b;i++)r.push(i)}else{for(let i=a;i<=12;i++)r.push(i);for(let i=1;i<=b;i++)r.push(i)}return r},on=EV.filter(evOn);
+ let h="<div style='margin:10px 0;padding:10px;border-radius:12px;background:rgba(255,255,255,.05)'><div style='font-size:13px;margin-bottom:8px'><b>Today:</b> "+todayS()+"</div><div style='font-size:13px;margin-bottom:8px'><b>In season now:</b> "+(on.length?on.map(e=>"<span style='color:"+e.col+";font-weight:700'>"+e.n+"</span> ("+dl(e)+")").join(" · "):"nothing")+"</div><div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:6px'>";
+ for(let i=1;i<=12;i++){const es=EV.filter(e=>cov(e).includes(i));h+="<div style='border:1px solid "+(i==m?"#e8c44a":"rgba(255,255,255,.1)")+";border-radius:8px;padding:6px;font-size:11.5px;"+(i==m?"background:rgba(232,196,74,.1)":"")+"'><b>"+MN[i-1]+(i==m?" · now":"")+"</b>"+es.map(e=>"<div style='color:"+e.col+"'>"+e.n+"</div>").join("")+"</div>"}
+ return h+"</div></div>"}
+function render(keep){const ints=ownedInts();if(!ints.some(v=>v.n==target)){let cu=null;try{cu=VEH[sv]}catch(e){}target=(cu&&ints.includes(cu)?cu.n:(ints[0]||{}).n)||""}
+ TI=!!isInt(VEH.find(v=>v.n==target));
  const eqId=S.eq[target],STD=SK.filter(s=>!s.ev),SEA=SK.filter(s=>s.ev),hv=a=>a.filter(s=>S.inv[s.id]>0).length,byR=(a,b)=>"crel".indexOf(b.r)-"crel".indexOf(a.r),evs=EV.slice().sort((a,b)=>evOn(b)-evOn(a));
- let h="<div class=w><div class=hd><h2>Interceptor Skin Cases</h2><div><span style='color:#e8c44a;font-size:18px;margin-right:10px'>Cash "+money(cash)+"</span><button class='bt g' id=skx>Close</button></div></div>"+
- "<p style='color:#9fb3aa;margin:6px 0 0'>Buy a case to roll a random paint skin. Skins can only be equipped on interceptors. Duplicates pay back cash.</p>"+
+ let h="<div class=w><div class=hd><h2>Skin Cases</h2><div><span style='color:#e8c44a;font-size:18px;margin-right:10px'>Cash "+money(cash)+"</span><button class='bt g' id=skx>Close</button></div></div>"+
+ "<p style='color:#9fb3aa;margin:6px 0 0'>Buy a case to roll a random paint skin. Standard skins fit interceptors only. Seasonal and holiday skins fit every vehicle you own. Duplicates pay back cash.</p>"+cal()+
  "<h3>Cases</h3><div class=cs>"+CASES.map(c=>"<div class=cc><b>"+c.n+"</b><small>"+c.d+"</small><div class=od>"+odds(c.w)+"</div><button class=bt data-case='"+c.id+"'"+(rolling||cash<c.p?" disabled":"")+">Buy and open · "+money(c.p)+"</button></div>").join("")+"</div>"+
- "<h3>Seasonal cases</h3><p style='color:#9fb3aa;margin:0 0 8px;font-size:13px'>Holiday skins can only be rolled while their event is on. Once you own one you can equip it any time of year.</p><div class=cs>"+evs.map(evCard).join("")+"</div>"+
+ "<h3>Seasonal cases</h3><p style='color:#9fb3aa;margin:0 0 8px;font-size:13px'>Holiday skins can only be rolled while their event is on. Once you own one you can equip it on any of your vehicles, any time of year.</p><div class=cs>"+evs.map(evCard).join("")+"</div>"+
  "<div class=rl id=skrl><div class=tr id=sktr></div></div><div id=skr></div>"+
  "<h3>Collection ("+hv(STD)+"/"+STD.length+")</h3>"+
- "<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px'><span style='color:#9fb3aa'>Equip on:</span>"+(ints.length?"<select id=skt>"+ints.map(v=>"<option"+(v.n==target?" selected":"")+">"+v.n+"</option>").join("")+"</select><button class='bt g' id=skd"+(eqId?"":" disabled")+">Default paint</button>":"<span style='color:#ffd23f'>You don't own an interceptor yet. Skins you roll wait here until you do.</span>")+"</div>"+
+ "<div style='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px'><span style='color:#9fb3aa'>Equip on:</span>"+(ints.length?"<select id=skt>"+ints.map(v=>"<option"+(v.n==target?" selected":"")+">"+v.n+"</option>").join("")+"</select><button class='bt g' id=skd"+(eqId?"":" disabled")+">Default paint</button>":"<span style='color:#ffd23f'>You don't own any vehicles yet. Skins you roll wait here until you do.</span>")+"</div>"+
  "<div class=gr>"+STD.slice().sort(byR).map(s=>tile(s,eqId,ints)).join("")+"</div>"+
- "<h3>Seasonal collection ("+hv(SEA)+"/"+SEA.length+")</h3>"+evs.map(e=>"<div style='margin:10px 0 6px;font-size:13px;font-weight:700;color:"+e.col+"'>"+e.n+(evOn(e)?" · in season":"")+"</div><div class=gr>"+SEA.filter(s=>s.ev==e.id).sort(byR).map(s=>tile(s,eqId,ints)).join("")+"</div>").join("")+"</div>";
+ "<h3>Seasonal collection ("+hv(SEA)+"/"+SEA.length+")</h3>"+evs.map(e=>"<div style='margin:10px 0 6px;font-size:13px;font-weight:700;color:"+e.col+"'>"+e.n+" · "+ds(e.s)+" to "+ds(e.e)+" · "+(evOn(e)?"in season, ":"")+dl(e)+"</div><div class=gr>"+SEA.filter(s=>s.ev==e.id).sort(byR).map(s=>tile(s,eqId,ints)).join("")+"</div>").join("")+"</div>";
  ov2.innerHTML=h;
  ov2.querySelector("#skx").onclick=close;
  ov2.querySelectorAll("[data-case]").forEach(b=>b.onclick=()=>openCase(b.dataset.case));
@@ -2733,13 +2762,15 @@ function openCase(id){if(rolling)return;const cs=allCases().find(c=>c.id==id);if
   try{build()}catch(e){}
   render();const rl2=ov2.querySelector("#skrl");if(rl2)rl2.style.display="none";
   const r2=ov2.querySelector("#skr");r2.innerHTML="You got <span style='color:"+R.col+"'>"+R.n+" · "+win.n+"</span>"+(dup?" (duplicate, +"+money(back)+" cash)":" (new!)");
-  if(!dup&&ownedInts().length&&!S.eq[target]){S.eq[target]=win.id;store();refresh();r2.innerHTML+=" Equipped on "+target+".";render();ov2.querySelector("#skr").innerHTML=r2.innerHTML}};
+  if(!dup&&ownedInts().length&&!S.eq[target]&&(win.ev||TI)){S.eq[target]=win.id;store();refresh();r2.innerHTML+=" Equipped on "+target+".";render();ov2.querySelector("#skr").innerHTML=r2.innerHTML}};
  tr.addEventListener("transitionend",fin,{once:true});setTimeout(fin,5000)}
 function open(){if(rolling)return;ov2.style.display="block";render()}
 function close(){if(rolling)return;ov2.style.display="none";try{build()}catch(e){}}
 addEventListener("keydown",e=>{if(ov2.style.display=="block"&&e.key=="Escape"){e.stopPropagation();close()}},true);
 const _bd=build;build=function(){_bd.apply(this,arguments);try{const t=document.getElementById("tabs");if(t){const b=document.createElement("button");b.className="tab";b.textContent="Skin cases";b.onclick=open;t.insertBefore(b,t.children[1]||null)}}catch(e){console.error("skin tab",e)}};
 try{build()}catch(e){}
+try{let ls=EV.filter(evOn).map(e=>e.id).join(),ld=new Date().toDateString();const nm=()=>EV.filter(evOn).map(e=>e.n).join(", ");if(ls)setTimeout(()=>{try{toast("In season: "+nm()+" skins")}catch(e){}},3000);
+ setInterval(()=>{try{const d=new Date().toDateString();if(d==ld)return;ld=d;const s=EV.filter(evOn).map(e=>e.id).join();if(s!=ls){ls=s;if(s)toast("New season: "+nm()+" skins")}if(ov2.style.display=="block"&&!rolling)render()}catch(e){}},30000)}catch(e){}
 try{A("Unlock ALL skins",()=>{for(const s of SK)S.inv[s.id]=Math.max(1,S.inv[s.id]||0);store();refresh();if(ov2.style.display=="block")render();toast("All "+SK.length+" skins unlocked")})}catch(e){console.error("dev skins",e)}
 try{A("All seasonal events: off",b=>{DEVALL=!DEVALL;b.textContent="All seasonal events: "+(DEVALL?"on":"off")})}catch(e){console.error("dev events",e)}
 window.__skins={S,SK,open};
