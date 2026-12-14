@@ -823,9 +823,16 @@
   async function streamChatEndpoint(body, handlers, attempt = 1) {
     const MAX_ATTEMPTS = 10;
 
+    const headers = { "Content-Type": "application/json" };
+    try {
+      const sessionResult = sb?.auth?.getSession ? await sb.auth.getSession() : null;
+      const accessToken = sessionResult?.data?.session?.access_token;
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    } catch (_) {}
+
     const res = await fetch(`${SB_URL}/functions/v1/ai-chatbot`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(body),
     });
 
@@ -935,7 +942,6 @@
       const body = {
         message: backendMessage,
         memory: apiMemory(history),
-        userId: currentUserId,
         model: selectedModel,
       };
 
