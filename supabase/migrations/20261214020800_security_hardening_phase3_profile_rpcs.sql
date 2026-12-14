@@ -9,7 +9,6 @@ CREATE OR REPLACE VIEW public.profiles_public AS
 SELECT
   p.id,
   p.username,
-  p.display_name,
   p.avatar_url,
   p.avatar_style,
   p.avatar_seed,
@@ -19,6 +18,7 @@ SELECT
   p.current_activity,
   p.is_bot,
   p.created_at,
+  p.display_name,
   p.bio,
   p.website_url,
   p.website,
