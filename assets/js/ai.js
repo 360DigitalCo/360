@@ -689,6 +689,11 @@
     const name = file.name || "file";
     const mimeType = file.type || "application/octet-stream";
     const isImage = mimeType.startsWith("image/");
+    const maxBytes = (isImage ? 25 : 9) * 1024 * 1024;
+    if (file.size > maxBytes) {
+      showToast(isImage ? "Images must be 25 MB or smaller." : "Files must be 9 MB or smaller.");
+      return;
+    }
 
     if (isImage) {
       // Compress to max 1024px / JPEG 0.82 — keeps base64 under ~500KB for OpenRouter
