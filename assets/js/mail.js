@@ -345,15 +345,30 @@
   let _lastSelIdx = -1;
 
   function toggleSelect(id, ev) {
-    const idx = filteredEmails.findIndex(e => e.id === id);
-    if (ev && ev.shiftKey && _lastSelIdx >= 0 && idx >= 0) {
-      const lo = Math.min(_lastSelIdx, idx), hi = Math.max(_lastSelIdx, idx);
-      for (let i = lo; i <= hi; i++) selectedIds.add(filteredEmails[i].id);
+    const threads = window.MailThreads
+      ? MailThreads.groupEmailsByThread(filteredEmails)
+      : filteredEmails.map(email => ({ latest: email, messages: [email] }));
+    const index = threads.findIndex(thread => thread.latest.id === id);
+    const thread = threads[index];
+    if (!thread) return;
+
+    if (ev && ev.shiftKey && _lastSelIdx >= 0 && index >= 0) {
+      const low = Math.min(_lastSelIdx, index);
+      const high = Math.max(_lastSelIdx, index);
+      for (let i = low; i <= high; i++) {
+        threads[i].messages.forEach(message => selectedIds.add(message.id));
+      }
     } else {
-      if (selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+      const allSelected = thread.messages.every(message => selectedIds.has(message.id));
+      thread.messages.forEach(message => {
+        if (allSelected) selectedIds.delete(message.id);
+        else selectedIds.add(message.id);
+      });
     }
-    if (idx >= 0) _lastSelIdx = idx;
-    updateBulkBar(); renderList();
+
+    if (index >= 0) _lastSelIdx = index;
+    updateBulkBar();
+    renderList();
   }
 
   function updateBulkBar() {
@@ -362,8 +377,9 @@
     if (!selectedIds.size) { bar.classList.remove("open"); } else { bar.classList.add("open"); }
     const cnt = $("bulkCount"); if (cnt) cnt.textContent = `${selectedIds.size} selected`;
     const all = $("checkAllBox");
-    if (all) all.indeterminate = selectedIds.size > 0 && selectedIds.size < filteredEmails.length;
-    if (all) all.checked = filteredEmails.length > 0 && selectedIds.size === filteredEmails.length;
+    const selectedVisible = filteredEmails.filter(message => selectedIds.has(message.id)).length;
+    if (all) all.indeterminate = selectedVisible > 0 && selectedVisible < filteredEmails.length;
+    if (all) all.checked = filteredEmails.length > 0 && selectedVisible === filteredEmails.length;
   }
 
   $("checkAllBox")?.addEventListener("change", e => {
