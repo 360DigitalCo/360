@@ -32,17 +32,6 @@ html,body{height:100%;margin:0;background:#101a12;color:var(--ink);font:15px/1.4
 #scope{inset:0;display:none;background:linear-gradient(#000,#000) center/1px 60vmin no-repeat,linear-gradient(#000,#000) center/60vmin 1px no-repeat,radial-gradient(circle at center,transparent 29.5vmin,#000 30vmin)}
 #wst{font:12px "Courier New",monospace;opacity:.8}
 #start kbd{background:#ffffff22;border-radius:4px;padding:1px 6px}
-#dv-btn{position:fixed;z-index:20;top:calc(10px + env(safe-area-inset-top,0px));right:12px;background:#000a;color:var(--ink);border:1px solid #fff4;border-radius:6px;padding:4px 12px;font:inherit;cursor:pointer}
-#dev{position:fixed;z-index:20;top:calc(48px + env(safe-area-inset-top,0px));right:12px;width:262px;max-height:calc(100% - 70px);overflow:auto;background:#0b130df2;border:1px solid #ffffff40;border-radius:8px;padding:10px 12px;font-size:13px;cursor:default}
-#dev h2{margin:0 0 4px;font-size:16px;color:var(--hi)}
-#dev label{display:block;margin:5px 0}
-#dev label span{float:right;color:var(--hi)}
-#dev input[type=range]{width:100%;margin:2px 0 0}
-#dev .bt{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0}
-#dev button{background:#ffffff1a;color:var(--ink);border:1px solid #fff3;border-radius:5px;padding:5px 4px;font:inherit;font-size:12px;cursor:pointer}
-#dev button:hover{background:#ffffff33}
-#dv-info{font:12px "Courier New",monospace;color:#9fd6a0;margin-bottom:6px}
-#dev p{margin:6px 0 0;font-size:12px;opacity:.7}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="hud" id="score"></div><div class="hud" id="obj"></div><div class="hud" id="ammo"></div>
@@ -53,21 +42,6 @@ html,body{height:100%;margin:0;background:#101a12;color:var(--ink);font:15px/1.4
 <p>One BB hit and you’re out: call it, walk back, respawn. Capture the red flag by holding it for 8 seconds, and don’t let them take yours.</p>
 <p><kbd>W A S D</kbd> move &nbsp; <kbd>Shift</kbd> sprint &nbsp; <kbd>C</kbd> crouch &nbsp; <kbd>Space</kbd> jump<br><kbd>Mouse</kbd> aim, fire &nbsp; <kbd>Right click</kbd> scope in &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>V</kbd> auto/semi<br><kbd>F</kbd> hold to dig &nbsp; <kbd>X</kbd> hold to fill &nbsp; <kbd>G</kbd> trench/dugout &nbsp; <kbd>Q</kbd> toggle scope<br><kbd>1</kbd> primary &nbsp; <kbd>2</kbd> secondary &nbsp; <kbd>E</kbd> swap weapon</p>
 <p>Needs a desktop browser with a mouse. Press Esc to come back to this menu.</p></div>
-<div id="dev" style="display:none"><h2>Dev panel</h2><div id="dv-info"></div>
-<label><input type="checkbox" data-k="god"> God mode (can’t be hit)</label>
-<label><input type="checkbox" data-k="inf"> Infinite ammo</label>
-<label><input type="checkbox" data-k="fly"> Fly (Space up, Shift down)</label>
-<label><input type="checkbox" data-k="ghost"> Bots ignore me</label>
-<label><input type="checkbox" data-k="freeze"> Freeze all bots</label>
-<label>Move speed ×<span id="v-spd">1</span><input type="range" data-r="spd" min=".25" max="6" step=".25" value="1"></label>
-<label>Bot aim error ×<span id="v-acc">1</span><input type="range" data-r="acc" min="0" max="4" step=".25" value="1"></label>
-<label>Time scale<span id="v-ts">1</span><input type="range" data-r="ts" min=".1" max="3" step=".1" value="1"></label>
-<label>BB speed (m/s)<span id="v-v0">95</span><input type="range" data-r="v0" min="30" max="300" step="5" value="95"></label>
-<label>BB gravity<span id="v-g">4.2</span><input type="range" data-r="g" min="0" max="15" step=".2" value="4.2"></label>
-<label>View distance (m)<span id="v-fog">750</span><input type="range" data-r="fog" min="100" max="2000" step="50" value="750"></label>
-<label>Field of view<span id="v-fov">72</span><input type="range" data-r="fov" min="50" max="110" step="1" value="72"></label>
-<div class="bt"><button data-a="tpf">Teleport 300 m ahead</button><button data-a="tpe">Go to red flag</button><button data-a="tph">Go to blue base</button><button data-a="ammo">Refill ammo</button><button data-a="killr">Eliminate red team</button><button data-a="rez">Respawn me</button><button data-a="cap">Capture to 90%</button><button data-a="res">Reset match</button><button data-a="best">Best attachments</button><button data-a="none">Strip attachments</button></div>
-<p>Toggle with `. Click the game to resume.</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),R=Math.random,CS=40;let G=4.2,V0=95;
@@ -185,6 +159,7 @@ let AC;function pop(v=.2,f=900){if(!AC)return;const n=AC.createBuffer(1,2200,441
 function shoot(x,y,z,dx,dy,dz,team,p,v=V0,gm=1){const l=Math.hypot(dx,dy,dz);if(bl.length>=400)bl.shift();bl.push({x,y,z,vx:dx/l*v,vy:dy/l*v,vz:dz/l*v,t:3,team,p,gm})}
 
 // ---- state
+const DV={god:0,inf:0,fly:0,ghost:0,freeze:0,spd:1,acc:1,ts:1};
 const P={x:0,z:8,fy:0,vy:0,yaw:0,pitch:0,alive:true,crouch:0,dead:0,mag:30,res:180,rl:0,cd:0,auto:true,held:false,req:false,kills:0,w:0,sl:0};
 const S={kills:[0,0],prog:[0,0],over:false};const keys={};let locked=false,time=0,msgT=0;
 const bots=[];
@@ -373,29 +348,15 @@ as.onchange=()=>{LO.ea=+as.value;ATT=LO.att[LO.ea];syncAt();as.blur()};
 setLoadout();
 addEventListener('keydown',e=>{if(!locked)return;if(e.code==='KeyQ')P.ads=P.ads?0:1;if(e.code==='KeyG'){tool=1-tool;say(tool?'Dugout tool':'Trench tool',1)}
  {const n=e.code==='Digit1'?0:e.code==='Digit2'?1:e.code==='KeyE'?1-P.sl:P.sl;if(n!==P.sl&&P.alive)equip(n,1)}});
-// ---- dev panel
-const DV={god:0,inf:0,fly:0,ghost:0,freeze:0,spd:1,acc:1,ts:1,f:60},dp=$('dev');
-const SET={v0:v=>V0=v,g:v=>G=v,fog:v=>{scene.fog.far=v;cam.far=Math.max(900,v+150);cam.updateProjectionMatrix()},fov:v=>{cam.fov=v;cam.updateProjectionMatrix()}};
-const tp=()=>{P.fy=H(P.x,P.z);P.vy=0};
-const BEST={o:'Variable 4-12x',m:'Long barrel',u:'Gyro grip',g:'Belt 400',h:'Tightbore barrel',k:'Sniper chassis',b:'Match-grade',a:'.28g Match',w:'LiPo 11.1V',t:'Match trigger',c:'Gold'};
-const ACT={best:()=>{for(const s in BEST)ATT[s]=Math.max(0,AT[s][1].findIndex(o=>o[0]===BEST[s]));syncAt();setLoadout();say('Best attachments equipped',2)},none:()=>{for(const s in ATT)ATT[s]=0;syncAt();setLoadout()},tpf:()=>{P.x+=-Math.sin(P.yaw)*300;P.z+=-Math.cos(P.yaw)*300;tp()},tpe:()=>{P.x=BASE[1].x+10;P.z=BASE[1].z+10;tp()},tph:()=>{P.x=0;P.z=8;tp()},
- ammo:()=>{P.mag=W[P.w].mag;P.res=W[P.w].res;P.rl=0;refill()},killr:()=>bots.forEach(o=>{if(o.team===1&&o.alive)kill(o,true)}),rez:()=>{if(!P.alive)respawn()},cap:()=>{S.prog[0]=.9},res:()=>reset()};
-dp.querySelectorAll('[data-k]').forEach(e=>e.onchange=()=>{DV[e.dataset.k]=e.checked?1:0;e.blur()});
-dp.querySelectorAll('[data-r]').forEach(e=>e.oninput=()=>{const v=+e.value,k=e.dataset.r;$('v-'+k).textContent=v;if(SET[k])SET[k](v);else DV[k]=v});
-dp.querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>{ACT[e.dataset.a]();e.blur()});
-function devToggle(){const o=dp.style.display==='none';dp.style.display=o?'block':'none';if(o&&document.pointerLockElement)document.exitPointerLock()}
-addEventListener('keydown',e=>{if(e.code==='Backquote'){e.preventDefault();devToggle()}});
-document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)dp.style.display='none'});
-function devUpdate(){if(dp.style.display==='none')return;$('dv-info').textContent=Math.round(DV.f)+' fps · '+P.x.toFixed(0)+', '+P.fy.toFixed(0)+', '+P.z.toFixed(0)+' · '+bl.length+' BBs · '+bots.filter(o=>o.alive).length+'/'+bots.length+' bots'}
 // ---- loop
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt0=Math.min(.05,(now-last)/1000),dt=dt0*DV.ts;last=now;DV.f=DV.f*.9+(1/Math.max(dt0,.001))*.1;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
  if(locked&&!S.over){time+=dt;playerStep(dt);digStep(dt);if(FB){const dz=v=>Math.abs(v)<.08?0:v-Math.sign(v)*.08;P.yaw-=dz(MX)*5*dt;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-dz(MY)*3.5*dt))}P.yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*2*dt;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*1.5*dt));bots.forEach(o=>botStep(o,dt));bulletStep(dt);capture(dt);if(msgT>0&&(msgT-=dt)<=0)$('msg').textContent=''}
  const eye=P.fy+1.7-.6*P.crouch-(P.alive?0:.9);cam.position.set(P.x,eye,P.z);cam.rotation.set(P.pitch,P.yaw,P.alive?0:.9);
  if(!locked)P.ads=0;const zt=P.ads&&P.alive?(W[P.w].z||1.25):1;if(Math.abs(cam.zoom-zt)>.01){cam.zoom+=(zt-cam.zoom)*.25;cam.updateProjectionMatrix()}
  $('scope').style.display=P.ads&&P.alive&&zt>=3?'block':'none';gun.visible=!(P.ads&&zt>=3);gun.position.x+=((P.ads?0:.2)-gun.position.x)*.25;gun.position.y+=((P.ads?-.13:-.2)-gun.position.y)*.25;
  updTerrain(P.x,P.z);updObjs(P.x,P.z);updPatch(P.x,P.z);
  bl.forEach((b,i)=>{D.position.set(b.x,b.y,b.z);D.scale.setScalar(1);D.rotation.set(0,0,0);D.updateMatrix();bim.setMatrixAt(i,D.matrix)});bim.count=bl.length;bim.instanceMatrix.needsUpdate=true;
- hud();devUpdate();ren.render(scene,cam)}
+ hud();ren.render(scene,cam)}
 reset();requestAnimationFrame(loop);
 </script></body></html>
