@@ -1203,7 +1203,7 @@
     const action=$("cAiAction").value;
     const draft=getComposePlainText();
     const instruction=$("cAiInstruction").value.trim();
-    const threadContext=getMailWritingThreadContext();
+    const threadContext=action==="reply"?getMailWritingThreadContext():"";
 
     if(action==="reply" && !threadContext){
       $("cAiStatus").textContent="Open a conversation and choose Reply before drafting a contextual response.";
