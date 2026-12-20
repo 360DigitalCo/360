@@ -280,6 +280,11 @@
       return;
     }
 
+    const allThreadMap = new Map();
+    if(window.MailThreads){
+      MailThreads.groupEmailsByThread(allEmails).forEach(thread=>allThreadMap.set(thread.key,thread.messages));
+    }
+
     const threads = window.MailThreads
       ? MailThreads.groupEmailsByThread(filteredEmails)
       : filteredEmails.map(email => ({
@@ -292,7 +297,9 @@
 
     scroll.innerHTML = threads.map(thread => {
       const e = thread.latest;
-      const fullThread = getThreadMessages(e);
+      const fullThread = window.MailThreads
+        ? (allThreadMap.get(MailThreads.getThreadKey(e)) || thread.messages)
+        : thread.messages;
       const unread = thread.unreadCount > 0;
       const active = thread.messages.some(message => message.id === selectedId);
       const selected = thread.messages.length > 0 && thread.messages.every(message => selectedIds.has(message.id));
