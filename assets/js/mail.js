@@ -292,12 +292,14 @@
 
     scroll.innerHTML = threads.map(thread => {
       const e = thread.latest;
+      const fullThread = getThreadMessages(e);
       const unread = thread.unreadCount > 0;
       const active = thread.messages.some(message => message.id === selectedId);
       const selected = thread.messages.length > 0 && thread.messages.every(message => selectedIds.has(message.id));
       const display = e.direction === "out" ? (e.to_addr || "") : (e.from_addr || "");
       const preview = e.body_text || stripHtml(e.body_html || "") || "";
-      const hasAtt = thread.messages.some(message => message.attachments && message.attachments.length);
+      const hasAtt = fullThread.some(message => message.attachments && message.attachments.length);
+      const messageCount = fullThread.length || thread.count;
       const flags =
         (e.status === "scheduled" ? '<span class="mi-flag" title="Scheduled">⏰</span>' : "") +
         (e.expires_at ? '<span class="mi-flag" title="Expires">⏳</span>' : "") +
@@ -310,7 +312,7 @@
         })();
       const raw = (e.direction === "out" ? e.to_addr : e.from_addr) || display;
       const initials = raw.replace(/<[^>]+>/g, "").trim().split(/[\s@]/)[0].slice(0, 2).toUpperCase() || "?";
-      const count = thread.count > 1 ? '<span class="mi-thread-count" title="' + thread.count + ' messages">' + thread.count + '</span>' : "";
+      const count = messageCount > 1 ? '<span class="mi-thread-count" title="' + messageCount + ' messages">' + messageCount + '</span>' : "";
       const unreadCount = thread.unreadCount > 1 ? '<span class="mi-thread-unread">' + thread.unreadCount + ' new</span>' : "";
       return '<div class="mail-item' + (unread ? " unread" : "") + (active ? " active" : "") +
         (selected ? " selected" : "") + '" data-id="' + esc(e.id) + '" data-initials="' + esc(initials) + '">' +
