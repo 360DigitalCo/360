@@ -792,119 +792,91 @@
   }
 
   async function openEmail(id) {
-    selectedId = id; renderList();
-    const e = allEmails.find(x => x.id === id);
-    if (!e) return;
-    activeEmailIframe = null;
-    activeEmailHtml = "";
-    activeEmailImagesLoaded = false;
+    selectedId=id;
+    const e=allEmails.find(item=>item.id===id);
+    if(!e) return;
 
-    // Show the reading pane content, hide the no-select placeholder
-    $("noMailSelected").style.display   = "none";
-    $("mailReadContent").style.display  = "flex";
+    const threadMessages=getThreadMessages(e);
+    currentThreadKey=window.MailThreads ? MailThreads.getThreadKey(e) : String(e.id);
+    currentThreadMessages=threadMessages.slice();
+    activeEmailIframes=[];
+    activeEmailHtmls=[];
 
-    const willBurn = !!e.self_destruct && e.direction === "in";
-    if (!e.read && e.direction === "in") {
-      e.read = true;
-      await sb.from("inbox").update({ read: true }).eq("id", id);
+    const unreadIds=threadMessages
+      .filter(message=>message.direction==="in" && !message.read && !message.self_destruct)
+      .map(message=>message.id);
+    if(unreadIds.length){
+      threadMessages.forEach(message=>{
+        if(unreadIds.includes(message.id)) message.read=true;
+      });
+      await sb.from("inbox").update({read:true}).in("id",unreadIds);
       updateBadge();
     }
-    const isSent = e.direction === "out";
-    $("rdSubject").textContent = e.subject || "(no subject)";
 
-    // Avatar initials
-    const senderRaw = isSent ? (e.to_addr||"") : (e.from_addr||"");
-    const initials  = senderRaw.split(/[\s@]/)[0].slice(0,2).toUpperCase() || "?";
-    const rdAvatar  = $("rdAvatar");
-    if (rdAvatar) rdAvatar.textContent = initials;
+    renderList();
+    $("noMailSelected").style.display="none";
+    $("mailReadContent").style.display="flex";
 
-    const rdFromEl = $("rdFrom"); if (rdFromEl) rdFromEl.textContent = isSent ? (e.to_addr||"") : (e.from_addr||"");
-    const rdAddrEl = $("rdAddr"); if (rdAddrEl) rdAddrEl.textContent = isSent ? "Sent" : "→ "+(e.to_addr||"");
-    const rdTimeEl = $("rdTime"); if (rdTimeEl) rdTimeEl.textContent = e.status === "scheduled" ? "Scheduled for "+fmtDate(e.scheduled_at) : fmtDate(e.received_at);
+    const isSent=e.direction==="out";
+    $("rdSubject").textContent=e.subject || "(no subject)";
+    const senderRaw=isSent?(e.to_addr || ""):(e.from_addr || "");
+    const initials=senderRaw.split(/[\s@]/)[0].slice(0,2).toUpperCase() || "?";
+    const rdAvatar=$("rdAvatar");
+    if(rdAvatar) rdAvatar.textContent=initials;
 
-    // Badges
-    const { score, flags, level } = scoreEmail(e);
-    const badges = [];
-    if (e.e2ee && !e._decryptFailed) badges.push(`<span class="mrh-badge e2ee">🔐 E2EE</span>`);
-    if (e._decryptFailed)            badges.push(`<span class="mrh-badge burn">⚠️ Decrypt failed</span>`);
-    if (level === "danger") badges.push(`<span class="mrh-badge burn">🚨 ${flags.map(f=>f.text).join(" · ")}</span>`);
-    else if (level === "warn") badges.push(`<span class="mrh-badge">⚠️ ${flags.map(f=>f.text).join(" · ")}</span>`);
-    if (e.status === "scheduled") badges.push(`<span class="mrh-badge scheduled">⏰ Scheduled — ${esc(fmtDate(e.scheduled_at))}</span>`);
-    if (e.expires_at)             badges.push(`<span class="mrh-badge">⏳ Expires ${esc(fmtDate(e.expires_at))}</span>`);
-    if (e.self_destruct)          badges.push(`<span class="mrh-badge burn">🔥 Self-destructs after reading</span>`);
-    $("rdBadges").innerHTML = badges.join("");
+    const rdFromEl=$("rdFrom");
+    if(rdFromEl) rdFromEl.textContent=isSent?(e.to_addr || ""):(e.from_addr || "");
+    const rdAddrEl=$("rdAddr");
+    if(rdAddrEl) rdAddrEl.textContent=isSent?"Sent":"→ "+(e.to_addr || "");
+    const rdTimeEl=$("rdTime");
+    if(rdTimeEl) rdTimeEl.textContent=e.status==="scheduled"?"Scheduled for "+fmtDate(e.scheduled_at):fmtDate(e.received_at);
 
-    // Body — HTML renders inside a sandboxed iframe (real email HTML is
-    // often a full <html><head><body> document; injecting that into a
-    // page <div> via innerHTML is invalid nesting and breaks layout/styles).
-    // Remote images are blocked by default to prevent tracking pixels.
-    const body = $("rdBody");
-    body.innerHTML = "";
-    activeEmailHtml = e.body_html || "";
-    activeEmailImagesLoaded = false;
-    activeEmailIframe = null;
-    if (willBurn) {
-      const banner = document.createElement("div");
-      banner.className = "burn-banner";
-      banner.textContent = "🔥 This message will self-destruct now that you've opened it.";
-      body.appendChild(banner);
-    }
-    if (e.body_html) {
-      // Show "Load images" bar above the iframe
-      const imgBar = document.createElement("div");
-      imgBar.className = "mail-img-bar";
-      imgBar.innerHTML = `<span>Remote images are blocked to prevent tracking.</span><button class="mail-img-load-btn">Load images</button>`;
-      body.appendChild(imgBar);
-      let iframe = renderEmailIframe(e.body_html, true);
-      activeEmailIframe = iframe;
-      body.appendChild(iframe);
-      imgBar.querySelector(".mail-img-load-btn").addEventListener("click", () => {
-        activeEmailImagesLoaded = true;
-        imgBar.remove();
-        iframe.remove();
-        iframe = renderEmailIframe(e.body_html, false);
-        activeEmailIframe = iframe;
-        body.appendChild(iframe);
-      });
-    } else if (e.body_text)  { const pre = document.createElement("pre"); pre.className = "mail-body-plain"; pre.textContent = e.body_text; body.appendChild(pre); }
-    else                   { const d = document.createElement("div"); d.className = "mail-body-plain"; d.style.opacity = ".4"; d.textContent = "No message body."; body.appendChild(d); }
+    const {flags,level}=scoreEmail(e);
+    const badges=[];
+    if(e.e2ee && !e._decryptFailed) badges.push('<span class="mrh-badge e2ee">🔐 E2EE</span>');
+    if(e._decryptFailed) badges.push('<span class="mrh-badge burn">⚠️ Decrypt failed</span>');
+    if(level==="danger") badges.push('<span class="mrh-badge burn">🚨 '+flags.map(flag=>esc(flag.text)).join(" · ")+'</span>');
+    else if(level==="warn") badges.push('<span class="mrh-badge">⚠️ '+flags.map(flag=>esc(flag.text)).join(" · ")+'</span>');
+    if(e.status==="scheduled") badges.push('<span class="mrh-badge scheduled">⏰ Scheduled — '+esc(fmtDate(e.scheduled_at))+'</span>');
+    if(e.expires_at) badges.push('<span class="mrh-badge">⏳ Expires '+esc(fmtDate(e.expires_at))+'</span>');
+    if(e.self_destruct) badges.push('<span class="mrh-badge burn">🔥 Self-destructs after reading</span>');
+    if(threadMessages.length>1) badges.push('<span class="mrh-badge thread-count">'+threadMessages.length+' messages</span>');
+    $("rdBadges").innerHTML=badges.join("");
 
-    // Attachments display
-    const atts = e.attachments || [];
-    if (atts.length) {
-      const attWrap = document.createElement("div");
-      attWrap.className = "att-list";
-      const risky = atts.filter(a => DANGEROUS_EXT.test(a.filename || ""));
-      attWrap.innerHTML = `<div class="att-list-title">📎 ${atts.length} attachment${atts.length>1?"s":""}</div>
-        ${risky.length ? `<div class="att-warning">⚠️ ${risky.length} attachment${risky.length>1?"s are":" is"} an executable file type — only open if you trust the sender.</div>` : ""}
-        ${atts.map(a => `
-          <div class="att-chip${DANGEROUS_EXT.test(a.filename||"")?" att-risky":""}">
-            <span class="att-icon">${attIcon(a.content_type)}</span>
-            <span class="att-name">${esc(a.filename)}</span>
-            <span class="att-size">${fmtSize(a.size)}</span>
-            ${a.download_url ? `<a class="att-dl" href="${esc(a.download_url)}" target="_blank" rel="noopener" download="${esc(a.filename)}">⬇</a>` : `<span class="att-dl" style="opacity:.4" title="Not available for download">⬇</span>`}
-          </div>`).join("")}`;
-      body.appendChild(attWrap);
-    }
+    renderThreadMessages(threadMessages);
 
-    $("noMailSelected").style.display  = "none";
-    $("mailReadContent").style.display = "flex";
-    $("rdBack").style.display          = window.innerWidth < 900 ? "flex" : "none";
-    if (window.innerWidth < 900) {
+    $("rdBack").style.display=window.innerWidth<900?"flex":"none";
+    if(window.innerWidth<900){
       $("mailReadPane").classList.add("show");
       $("mailListPanel").classList.remove("show");
     }
-    $("rdReply").onclick   = () => openCompose(e.from_addr||"", "Re: "+(e.subject||""));
-    $("rdForward").onclick = () => openCompose("", "Fwd: "+(e.subject||""),
-      null, "\n\n--- Forwarded ---\nFrom: "+(e.from_addr||"")+"\n\n"+(e.body_text||stripHtml(e.body_html||"")));
-    $("rdStar").innerHTML  = `<span data-octicon="${e.starred?"star-fill":"star"}"></span> ${e.starred?"Unstar":"Star"}`;
-    $("rdStar").onclick    = () => toggleStar(id);
-    $("rdDelete").onclick  = () => triggerDelete(id);
-    $("rdCancelSchedule").style.display = e.status === "scheduled" ? "flex" : "none";
-    $("rdCancelSchedule").onclick = () => cancelScheduled(id);
-    if (window.Octicons) Octicons.hydrate($("mailReadContent"));
 
-    if (willBurn) await burnEmail(id);
+    $("rdReply").onclick=()=>{
+      const recipient=isSent?e.to_addr:e.from_addr;
+      const replyHeaders=window.MailThreads
+        ? MailThreads.buildReplyHeaders(threadMessages,e)
+        : {};
+      openCompose(
+        extractEmailAddress(recipient),
+        replySubject(e.subject),
+        null,
+        "",
+        Object.assign({},replyHeaders,{
+          messages:threadMessages.slice(),
+          threadKey:replyHeaders.threadKey || currentThreadKey
+        })
+      );
+    };
+    $("rdForward").onclick=()=>openCompose("", "Fwd: "+(e.subject || ""),
+      null, "\n\n--- Forwarded ---\nFrom: "+(e.from_addr || "")+"\n\n"+(e.body_text || stripHtml(e.body_html || "")));
+    $("rdStar").innerHTML='<span data-octicon="'+(e.starred?"star-fill":"star")+'"></span> '+(e.starred?"Unstar":"Star");
+    $("rdStar").onclick=()=>toggleStar(id);
+    $("rdDelete").onclick=()=>triggerDelete(id);
+    $("rdCancelSchedule").style.display=e.status==="scheduled"?"flex":"none";
+    $("rdCancelSchedule").onclick=()=>cancelScheduled(id);
+    if(window.Octicons) Octicons.hydrate($("mailReadContent"));
+
+    if(e.self_destruct && e.direction==="in") await burnEmail(id);
   }
 
   // ── Spam & virus detection ─────────────────────────────────
