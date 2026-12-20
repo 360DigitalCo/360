@@ -872,7 +872,7 @@
       null, "\n\n--- Forwarded ---\nFrom: "+(e.from_addr || "")+"\n\n"+(e.body_text || stripHtml(e.body_html || "")));
     $("rdStar").innerHTML='<span data-octicon="'+(e.starred?"star-fill":"star")+'"></span> '+(e.starred?"Unstar":"Star");
     $("rdStar").onclick=()=>toggleStar(e.id);
-    $("rdDelete").onclick=()=>triggerDelete(threadMessages.map(message=>message.id));
+    $("rdDelete").onclick=()=>triggerConversationDelete(threadMessages.map(message=>message.id));
     $("rdCancelSchedule").style.display=e.status==="scheduled"?"flex":"none";
     $("rdCancelSchedule").onclick=()=>cancelScheduled(e.id);
     if(window.Octicons) Octicons.hydrate($("mailReadContent"));
@@ -984,8 +984,27 @@
   }
 
   // ── Delete ─────────────────────────────────────────────────
-  function triggerDelete(id) { deleteTarget = id; $("confirmOverlay").classList.add("open"); }
-  $("confirmCancel").addEventListener("click", () => { $("confirmOverlay").classList.remove("open"); deleteTarget = null; });
+  function setDeletePrompt(isConversation,count=1) {
+    const title=$("confirmOverlay").querySelector(".modal-title");
+    const description=$("confirmOverlay").querySelector(".modal-sub");
+    if(title) title.textContent=isConversation?"Delete conversation?":"Delete message?";
+    if(description) description.textContent=isConversation
+      ? "This will permanently remove all "+count+" messages in this conversation."
+      : "This will permanently remove the message.";
+  }
+
+  function triggerDelete(id) {
+    deleteTarget=id;
+    setDeletePrompt(false);
+    $("confirmOverlay").classList.add("open");
+  }
+
+  function triggerConversationDelete(ids) {
+    deleteTarget=ids;
+    setDeletePrompt(true,ids.length);
+    $("confirmOverlay").classList.add("open");
+  }
+  $("confirmCancel").addEventListener("click", () => { $("confirmOverlay").classList.remove("open"); deleteTarget = null; setDeletePrompt(false); });
   $("confirmDelete").addEventListener("click", async () => {
     if (!deleteTarget) return;
     const ids = Array.isArray(deleteTarget) ? deleteTarget : [deleteTarget];
@@ -995,6 +1014,7 @@
     selectedIds.clear();
     deleteTarget = null;
     $("confirmOverlay").classList.remove("open");
+    setDeletePrompt(false);
     updateBadge(); applyFilter();
   });
 
