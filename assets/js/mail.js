@@ -549,7 +549,7 @@ function getMailDisplayTheme(){
 
     iframe.addEventListener("load",()=>{
       resizeObserver?.disconnect();
-      improveEmailTextContrast(iframe,getMailDisplayTheme());
+      improveEmailTextContrast(iframe,iframe.dataset.mailTheme || getMailDisplayTheme());
       if(!fitHeight()) setTimeout(fitHeight,150);
 
       if(window.ResizeObserver){
