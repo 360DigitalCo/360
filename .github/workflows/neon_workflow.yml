@@ -17,12 +17,20 @@ jobs:
   setup:
     name: Setup
     outputs:
-      branch: ${{ steps.branch_name.outputs.current_branch }}
+      branch: ${{ steps.safe_branch.outputs.current_branch }}
     runs-on: ubuntu-latest
     steps:
       - name: Get branch name
         id: branch_name
         uses: tj-actions/branch-names@v8
+      - name: Normalize branch name for Neon
+        id: safe_branch
+        shell: bash
+        env:
+          BRANCH_NAME: ${{ steps.branch_name.outputs.current_branch }}
+        run: |
+          normalized="${BRANCH_NAME//\//-}"
+          echo "current_branch=$normalized" >> "$GITHUB_OUTPUT"
 
   create_neon_branch:
     name: Create Neon Branch
