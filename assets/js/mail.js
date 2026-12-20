@@ -615,6 +615,182 @@
     emailThemeObserver.observe(document.body,{attributes:true,attributeFilter:["class"]});
   }
 
+  function getThreadMessages(email){
+    if(!email) return [];
+    if(!window.MailThreads) return [email];
+    const key=MailThreads.getThreadKey(email);
+    const group=MailThreads.groupEmailsByThread(allEmails).find(item=>item.key===key);
+    return group ? group.messages : [email];
+  }
+
+  function extractEmailAddress(value){
+    const text=String(value || "").trim();
+    const match=text.match(/<?([A-Z0-9.!#$%&'*+\/=?^_{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,})>?/i);
+    return match ? match[1] : text;
+  }
+
+  function replySubject(subject){
+    const value=String(subject || "").trim();
+    return /^re\s*:/i.test(value) ? value : "Re: " + (value || "(no subject)");
+  }
+
+  async function markThreadMessageRead(message){
+    if(!message || message.direction!=="in" || message.read) return;
+    message.read=true;
+    updateBadge();
+    await sb.from("inbox").update({read:true}).eq("id",message.id);
+  }
+
+  function appendThreadAttachments(container,message){
+    const attachments=Array.isArray(message.attachments) ? message.attachments : [];
+    if(!attachments.length) return;
+
+    const wrap=document.createElement("div");
+    wrap.className="att-list";
+    const risky=attachments.filter(item=>DANGEROUS_EXT.test(item.filename || ""));
+    let html='<div class="att-list-title">📎 '+attachments.length+' attachment'+(attachments.length>1?"s":"")+'</div>';
+    if(risky.length){
+      html+='<div class="att-warning">⚠️ '+risky.length+' attachment'+(risky.length>1?"s are":" is")+' an executable file type. Only open it if you trust the sender.</div>';
+    }
+    html+=attachments.map(item=>{
+      const name=String(item.filename || "attachment");
+      const href=item.download_url ? '<a class="att-dl" href="'+esc(item.download_url)+'" target="_blank" rel="noopener noreferrer" download="'+esc(name)+'">⬇</a>' :
+        '<span class="att-dl" style="opacity:.4" title="Not available for download">⬇</span>';
+      return '<div class="att-chip'+(DANGEROUS_EXT.test(name)?" att-risky":"")+'">'+
+        '<span class="att-icon">'+attIcon(item.content_type)+'</span>'+
+        '<span class="att-name">'+esc(name)+'</span>'+
+        '<span class="att-size">'+fmtSize(item.size)+'</span>'+href+'</div>';
+    }).join("");
+    wrap.innerHTML=html;
+    container.appendChild(wrap);
+  }
+
+  function appendThreadMessageBody(container,message){
+    if(message.self_destruct && message.direction==="in"){
+      const banner=document.createElement("div");
+      banner.className="burn-banner";
+      banner.textContent="🔥 This message will self-destruct after it is opened.";
+      container.appendChild(banner);
+    }
+
+    if(message.body_html){
+      const imageBar=document.createElement("div");
+      imageBar.className="mail-img-bar";
+      imageBar.innerHTML='<span>Remote images are blocked to prevent tracking.</span><button class="mail-img-load-btn" type="button">Load images</button>';
+      container.appendChild(imageBar);
+
+      const frame=renderEmailIframe(message.body_html,true);
+      frame.dataset.mailImagesLoaded="false";
+      const frameIndex=activeEmailIframes.length;
+      activeEmailIframes.push(frame);
+      activeEmailHtmls.push(message.body_html);
+      container.appendChild(frame);
+
+      imageBar.querySelector(".mail-img-load-btn").addEventListener("click",()=>{
+        imageBar.remove();
+        frame.remove();
+        const loadedFrame=renderEmailIframe(message.body_html,false);
+        loadedFrame.dataset.mailImagesLoaded="true";
+        activeEmailIframes[frameIndex]=loadedFrame;
+        container.appendChild(loadedFrame);
+      });
+    }else if(message.body_text){
+      const plain=document.createElement("pre");
+      plain.className="mail-body-plain";
+      plain.textContent=message.body_text;
+      container.appendChild(plain);
+    }else{
+      const empty=document.createElement("div");
+      empty.className="mail-body-plain";
+      empty.style.opacity=".4";
+      empty.textContent="No message body.";
+      container.appendChild(empty);
+    }
+
+    appendThreadAttachments(container,message);
+  }
+
+  function renderThreadMessages(messages){
+    const body=$("rdBody");
+    body.innerHTML="";
+    activeEmailIframes=[];
+    activeEmailHtmls=[];
+    currentThreadMessages=messages.slice();
+
+    messages.forEach((message,index)=>{
+      const expanded=index===messages.length-1;
+      const card=document.createElement("article");
+      card.className="mail-thread-message"+(expanded?" expanded":"");
+      card.dataset.messageId=message.id;
+
+      const header=document.createElement("button");
+      header.type="button";
+      header.className="mail-thread-message-header";
+      header.setAttribute("aria-expanded",expanded?"true":"false");
+      header.setAttribute("aria-label",(expanded?"Collapse":"Expand")+" message from "+(message.from_addr || "unknown sender"));
+
+      const avatar=document.createElement("span");
+      avatar.className="mail-thread-avatar";
+      avatar.textContent=String(message.from_addr || "Unknown sender").replace(/<[^>]+>/g,"").trim().split(/[\s@]/)[0].slice(0,2).toUpperCase() || "?";
+
+      const info=document.createElement("span");
+      info.className="mail-thread-message-info";
+      const from=document.createElement("span");
+      from.className="mail-thread-message-from";
+      from.textContent=message.from_addr || "Unknown sender";
+      const to=document.createElement("span");
+      to.className="mail-thread-message-to";
+      to.textContent="To: "+(message.to_addr || "Unknown recipient");
+      info.append(from,to);
+
+      const meta=document.createElement("span");
+      meta.className="mail-thread-message-meta";
+      meta.textContent=fmtDate(message.received_at);
+      const toggle=document.createElement("span");
+      toggle.className="mail-thread-message-toggle";
+      toggle.textContent=expanded?"Hide":"Show";
+      header.append(avatar,info,meta,toggle);
+
+      const content=document.createElement("div");
+      content.className="mail-thread-message-content";
+      content.hidden=!expanded;
+      if(expanded){
+        appendThreadMessageBody(content,message);
+        content.dataset.rendered="true";
+      }
+
+      header.addEventListener("click",async()=>{
+        const shouldExpand=content.hidden;
+        content.hidden=!shouldExpand;
+        header.setAttribute("aria-expanded",shouldExpand?"true":"false");
+        card.classList.toggle("expanded",shouldExpand);
+        toggle.textContent=shouldExpand?"Hide":"Show";
+
+        if(!shouldExpand) return;
+        if(!content.dataset.rendered){
+          content.innerHTML="";
+          appendThreadMessageBody(content,message);
+          content.dataset.rendered="true";
+        }
+        await markThreadMessageRead(message);
+        if(message.self_destruct && message.direction==="in"){
+          await burnEmail(message.id);
+          card.remove();
+          currentThreadMessages=currentThreadMessages.filter(item=>item.id!==message.id);
+          if(currentThreadMessages.length===0){
+            selectedId=null;
+            hideReadPane();
+          }
+        }
+      });
+
+      card.append(header,content);
+      body.appendChild(card);
+    });
+
+    if(window.Octicons) Octicons.hydrate(body);
+  }
+
   async function openEmail(id) {
     selectedId = id; renderList();
     const e = allEmails.find(x => x.id === id);
