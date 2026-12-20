@@ -950,6 +950,10 @@
   function hideReadPane() {
     $("noMailSelected").style.display  = "flex";
     $("mailReadContent").style.display = "none";
+    activeEmailIframes=[];
+    activeEmailHtmls=[];
+    currentThreadKey="";
+    currentThreadMessages=[];
   }
 
   $("rdBack").addEventListener("click", () => {
@@ -1040,6 +1044,9 @@
           if (allEmails.some(e => e.id === payload.new.id)) return;
           allEmails.unshift(payload.new);
           updateBadge(); applyFilter();
+          if(currentThreadKey && window.MailThreads && MailThreads.getThreadKey(payload.new)===currentThreadKey && selectedId){
+            openEmail(selectedId);
+          }
         })
       .on("postgres_changes", { event:"UPDATE", schema:"public", table:"inbox", filter:`owner_email=eq.${mailAddress}` },
         payload => {
@@ -1047,7 +1054,9 @@
           if (i === -1) return;
           allEmails[i] = payload.new;
           updateBadge(); applyFilter();
-          if (selectedId === payload.new.id) openEmail(payload.new.id);
+          if (selectedId === payload.new.id || (currentThreadKey && window.MailThreads && MailThreads.getThreadKey(payload.new)===currentThreadKey)){
+            openEmail(selectedId || payload.new.id);
+          }
         })
       .on("postgres_changes", { event:"DELETE", schema:"public", table:"inbox", filter:`owner_email=eq.${mailAddress}` },
         payload => {
@@ -1186,7 +1195,8 @@
     );
   }
 
-  function openCompose(to = "", subject = "", htmlBody = null, textBody = "") {
+  function openCompose(to = "", subject = "", htmlBody = null, textBody = "", threadContext = null) {
+    composeThreadContext = threadContext;
     $("cTo").value      = to;
     $("cSubject").value = subject;
     $("cEditor").classList.remove("hide");
@@ -1288,6 +1298,9 @@
       const payload = {
         to, expiresAt, selfDestruct, scheduledAt,
         subject: encSubject, html: encHtml, text: encText, e2ee,
+        inReplyTo: composeThreadContext?.inReplyTo || undefined,
+        references: composeThreadContext?.references || undefined,
+        threadKey: composeThreadContext?.threadKey || undefined,
         attachments: pendingAttachments.map(a => ({ filename: a.filename, content_type: a.content_type, content: a.content })),
       };
       btn.innerHTML = `<span data-octicon="paper-airplane"></span> Sending…`;
