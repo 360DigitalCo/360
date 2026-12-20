@@ -407,7 +407,7 @@
     }
     return clean;
   }
-function getMailDisplayTheme(){
+  function getMailDisplayTheme(){
     return document.body.classList.contains("dark")?"dark":"light";
   }
 
@@ -578,7 +578,7 @@ function getMailDisplayTheme(){
     emailThemeObserver.observe(document.body,{attributes:true,attributeFilter:["class"]});
   }
 
-    async function openEmail(id) {
+  async function openEmail(id) {
     selectedId = id; renderList();
     const e = allEmails.find(x => x.id === id);
     if (!e) return;
