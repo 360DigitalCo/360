@@ -58,7 +58,6 @@
     const trimmed=value.trim();
     if(trimmed.length<2) return trimmed;
 
-    const quote=trimmed[0];
     if((trimmed.charCodeAt(0)===39 || trimmed.charCodeAt(0)===34 || trimmed.charCodeAt(0)===96) && trimmed.charCodeAt(trimmed.length-1)===trimmed.charCodeAt(0)){
       return trimmed.slice(1,-1);
     }
