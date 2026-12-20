@@ -1335,7 +1335,8 @@
     if(!toggle) return;
 
     toggle.addEventListener("click",()=>{
-      $("cAiPanel").classList.toggle("open");
+      const expanded=$("cAiPanel").classList.toggle("open");
+      toggle.setAttribute("aria-expanded",expanded?"true":"false");
       const replyOption=$("cAiAction").querySelector('option[value="reply"]');
       if(replyOption) replyOption.disabled=!(composeThreadContext && composeThreadContext.messages?.length);
     });
@@ -1469,6 +1470,7 @@
   function openCompose(to = "", subject = "", htmlBody = null, textBody = "", threadContext = null) {
     composeThreadContext = threadContext;
     $("cAiPanel")?.classList.remove("open");
+    $("cAiAssistBtn")?.setAttribute("aria-expanded","false");
     $("cAiPreview")?.classList.remove("show");
     if ($("cAiOutput")) $("cAiOutput").value = "";
     if ($("cAiInstruction")) $("cAiInstruction").value = "";
