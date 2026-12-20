@@ -26,7 +26,7 @@
         continue;
       }
 
-      if(char==="\\x27" || char===String.fromCharCode(34) || char===String.fromCharCode(96)){
+      if(char.charCodeAt(0)===39 || char.charCodeAt(0)===34 || char.charCodeAt(0)===96){
         quote=char;
         continue;
       }
@@ -59,7 +59,7 @@
     if(trimmed.length<2) return trimmed;
 
     const quote=trimmed[0];
-    if((quote==="\\x27" || quote===String.fromCharCode(34) || quote===String.fromCharCode(96)) && trimmed[trimmed.length-1]===quote){
+    if((trimmed.charCodeAt(0)===39 || trimmed.charCodeAt(0)===34 || trimmed.charCodeAt(0)===96) && trimmed.charCodeAt(trimmed.length-1)===trimmed.charCodeAt(0)){
       return trimmed.slice(1,-1);
     }
 
