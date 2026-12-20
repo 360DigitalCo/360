@@ -22,6 +22,9 @@
   let editCatId     = null;
   let editCatRules  = [];
   let pendingAttachments = []; // [{ filename, content_type, content (base64), size }]
+  let activeEmailIframe = null;
+  let activeEmailHtml = "";
+  let activeEmailImagesLoaded = false;
 
   // ── E2EE — Hybrid RSA-OAEP + AES-GCM ──────────────────────
   // Every 360Mail user has an RSA-4096 key pair. The private key is stored
@@ -404,55 +407,180 @@
     }
     return clean;
   }
-  function buildEmailSrcdoc(html, blockImages) {
-    const clean = purifyEmailBody(html || "", blockImages);
-    const dark  = document.body.classList.contains("dark");
-    const baseCss = `body{margin:0;padding:16px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;`
-      + `font-size:14px;line-height:1.7;color:${dark?'#e2e8f0':'#1e293b'};background:transparent;`
-      + `word-wrap:break-word;overflow-wrap:break-word;max-width:100%;}`
-      + `img{max-width:100%;height:auto;} a{color:${dark?'#60a5fa':'#3b82f6'};}`
-      + `table{max-width:100%;border-collapse:collapse;} td,th{padding:4px 8px;}`
-      + `blockquote{margin:8px 0;padding:6px 14px;border-left:3px solid ${dark?'#3b82f6':'#93c5fd'};`
-      + `color:${dark?'#94a3b8':'#64748b'};background:${dark?'rgba(59,130,246,.07)':'rgba(59,130,246,.05)'};}`;
-    const noRef = `<meta name="referrer" content="no-referrer">`;
-    if (/<html[\s>]/i.test(clean)) {
-      return clean.replace(/<head[^>]*>/i, m => `${m}${noRef}<style>${baseCss}</style>`);
-    }
-    return `<!DOCTYPE html><html><head><meta charset="utf-8">${noRef}<style>${baseCss}</style></head><body>${clean}</body></html>`;
+function getMailDisplayTheme(){
+    return document.body.classList.contains("dark")?"dark":"light";
   }
-  function renderEmailIframe(html, blockImages) {
-    const iframe = document.createElement("iframe");
-    iframe.className = "mail-body-iframe";
-    // allow-popups: target=_blank links open new windows (correct for email)
-    // allow-same-origin: lets us read scrollHeight for auto-sizing
-    // no allow-scripts: scripts are intentionally blocked
-    iframe.setAttribute("sandbox", "allow-same-origin allow-popups allow-popups-to-escape-sandbox");
-    iframe.srcdoc = buildEmailSrcdoc(html, blockImages);
-    function fitHeight() {
-      try {
-        const h = iframe.contentWindow?.document?.documentElement?.scrollHeight;
-        if (h > 40) { iframe.style.height = h + "px"; return true; }
-      } catch {}
+
+  function buildEmailSrcdoc(html,blockImages){
+    const theme=getMailDisplayTheme();
+    const themedHtml=window.MailTheme
+      ? window.MailTheme.resolveThemeExpressions(html || "",theme)
+      : (html || "");
+    const clean=purifyEmailBody(themedHtml,blockImages);
+    const parsed=new DOMParser().parseFromString(clean,"text/html");
+
+    parsed.querySelectorAll('meta[name="referrer"],meta[name="color-scheme"]').forEach(meta=>meta.remove());
+
+    const noRef=parsed.createElement("meta");
+    noRef.name="referrer";
+    noRef.content="no-referrer";
+
+    const colorScheme=parsed.createElement("meta");
+    colorScheme.name="color-scheme";
+    colorScheme.content=theme;
+
+    const baseStyle=parsed.createElement("style");
+    baseStyle.setAttribute("data-360-mail-base","true");
+    baseStyle.textContent=window.MailTheme
+      ? window.MailTheme.createBaseCss(theme)
+      : `:root{color-scheme:${theme};}body{margin:0;padding:16px 20px;font:14px/1.7 sans-serif;color:${theme==="dark"?"#e2e8f0":"#1e293b"};}`;
+
+    parsed.documentElement.setAttribute("data-360-mail-theme",theme);
+    parsed.documentElement.style.colorScheme=theme;
+    parsed.head.prepend(noRef,colorScheme,baseStyle);
+
+    return "<!DOCTYPE html>"+parsed.documentElement.outerHTML;
+  }
+
+  function parseEmailColor(value){
+    const parts=String(value || "").match(/[\\d.]+/g);
+    if(!parts || parts.length<3) return null;
+    return {
+      r:Number(parts[0]),
+      g:Number(parts[1]),
+      b:Number(parts[2]),
+      a:parts.length>3?Number(parts[3]):1
+    };
+  }
+
+  function getEmailBackground(element,doc,theme){
+    let background=theme==="dark"?[17,24,39]:[255,255,255];
+    const ancestors=[];
+    for(let node=element;node && node.nodeType===1;node=node.parentElement){
+      ancestors.unshift(node);
+    }
+
+    for(const node of ancestors){
+      const color=parseEmailColor(doc.defaultView.getComputedStyle(node).backgroundColor);
+      if(!color || color.a<=0) continue;
+      const alpha=Math.max(0,Math.min(1,color.a));
+      background=[
+        color.r*alpha+background[0]*(1-alpha),
+        color.g*alpha+background[1]*(1-alpha),
+        color.b*alpha+background[2]*(1-alpha)
+      ];
+    }
+
+    return background;
+  }
+
+  function emailLuminance(rgb){
+    const channels=rgb.map(value=>{
+      const channel=value/255;
+      return channel<=0.04045?channel/12.92:Math.pow((channel+0.055)/1.055,2.4);
+    });
+    return 0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+  }
+
+  function emailContrast(first,second){
+    const a=emailLuminance(first);
+    const b=emailLuminance(second);
+    return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+  }
+
+  function improveEmailTextContrast(iframe,theme){
+    let doc;
+    try{
+      doc=iframe.contentDocument;
+      if(!doc || !doc.body || !doc.defaultView) return;
+    }catch{
+      return;
+    }
+
+    const elements=doc.body.querySelectorAll("body,body *");
+    for(const element of elements){
+      const hasText=Array.from(element.childNodes).some(node=>node.nodeType===3 && node.textContent.trim());
+      if(!hasText) continue;
+
+      const style=doc.defaultView.getComputedStyle(element);
+      const parentColor=element.parentElement
+        ? doc.defaultView.getComputedStyle(element.parentElement).color
+        : "";
+      const inherited=style.color===parentColor;
+      if(!inherited) continue;
+
+      const foreground=parseEmailColor(style.color);
+      if(!foreground) continue;
+
+      const background=getEmailBackground(element,doc,theme);
+      if(emailContrast([foreground.r,foreground.g,foreground.b],background)>=4.5) continue;
+
+      const black=[17,24,39];
+      const white=[248,250,252];
+      element.style.color=emailContrast(black,background)>=emailContrast(white,background)
+        ? "#111827"
+        : "#f8fafc";
+    }
+  }
+
+  function renderEmailIframe(html,blockImages){
+    const iframe=document.createElement("iframe");
+    const theme=getMailDisplayTheme();
+    iframe.className="mail-body-iframe";
+    iframe.title="Email message";
+    iframe.style.colorScheme=theme;
+    iframe.dataset.mailTheme=theme;
+    iframe.setAttribute("sandbox","allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    iframe.srcdoc=buildEmailSrcdoc(html,blockImages);
+
+    let resizeObserver=null;
+    function fitHeight(){
+      try{
+        const height=iframe.contentWindow?.document?.documentElement?.scrollHeight;
+        if(Number.isFinite(height) && height>40){
+          iframe.style.height=height+"px";
+          return true;
+        }
+      }catch{}
       return false;
     }
-    iframe.addEventListener("load", () => {
-      if (!fitHeight()) setTimeout(fitHeight, 150);
-      // ResizeObserver catches content that expands after load (images, web fonts)
-      if (window.ResizeObserver) {
-        try {
-          const ro = new ResizeObserver(fitHeight);
-          ro.observe(iframe.contentWindow.document.documentElement);
-        } catch {}
+
+    iframe.addEventListener("load",()=>{
+      resizeObserver?.disconnect();
+      improveEmailTextContrast(iframe,getMailDisplayTheme());
+      if(!fitHeight()) setTimeout(fitHeight,150);
+
+      if(window.ResizeObserver){
+        try{
+          resizeObserver=new ResizeObserver(fitHeight);
+          resizeObserver.observe(iframe.contentWindow.document.documentElement);
+        }catch{}
       }
     });
+
     return iframe;
   }
 
+  if(typeof MutationObserver!=="undefined"){
+    const emailThemeObserver=new MutationObserver(()=>{
+      if(!activeEmailIframe || !activeEmailHtml) return;
+      const theme=getMailDisplayTheme();
+      if(activeEmailIframe.dataset.mailTheme===theme) return;
 
-  async function openEmail(id) {
+      activeEmailIframe.dataset.mailTheme=theme;
+      activeEmailIframe.style.colorScheme=theme;
+      activeEmailIframe.srcdoc=buildEmailSrcdoc(activeEmailHtml,!activeEmailImagesLoaded);
+    });
+    emailThemeObserver.observe(document.body,{attributes:true,attributeFilter:["class"]});
+  }
+
+    async function openEmail(id) {
     selectedId = id; renderList();
     const e = allEmails.find(x => x.id === id);
     if (!e) return;
+    activeEmailIframe = null;
+    activeEmailHtml = "";
+    activeEmailImagesLoaded = false;
 
     // Show the reading pane content, hide the no-select placeholder
     $("noMailSelected").style.display   = "none";
@@ -495,6 +623,9 @@
     // Remote images are blocked by default to prevent tracking pixels.
     const body = $("rdBody");
     body.innerHTML = "";
+    activeEmailHtml = e.body_html || "";
+    activeEmailImagesLoaded = false;
+    activeEmailIframe = null;
     if (willBurn) {
       const banner = document.createElement("div");
       banner.className = "burn-banner";
@@ -508,11 +639,14 @@
       imgBar.innerHTML = `<span>Remote images are blocked to prevent tracking.</span><button class="mail-img-load-btn">Load images</button>`;
       body.appendChild(imgBar);
       let iframe = renderEmailIframe(e.body_html, true);
+      activeEmailIframe = iframe;
       body.appendChild(iframe);
       imgBar.querySelector(".mail-img-load-btn").addEventListener("click", () => {
+        activeEmailImagesLoaded = true;
         imgBar.remove();
         iframe.remove();
         iframe = renderEmailIframe(e.body_html, false);
+        activeEmailIframe = iframe;
         body.appendChild(iframe);
       });
     } else if (e.body_text)  { const pre = document.createElement("pre"); pre.className = "mail-body-plain"; pre.textContent = e.body_text; body.appendChild(pre); }
