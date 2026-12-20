@@ -443,7 +443,7 @@ function getMailDisplayTheme(){
   }
 
   function parseEmailColor(value){
-    const parts=String(value || "").match(/[\\d.]+/g);
+    const parts=String(value || "").match(/\d+(?:\.\d+)?/g);
     if(!parts || parts.length<3) return null;
     return {
       r:Number(parts[0]),
@@ -497,7 +497,8 @@ function getMailDisplayTheme(){
       return;
     }
 
-    const elements=doc.body.querySelectorAll("body,body *");
+    const elements=[doc.body,...doc.body.querySelectorAll("*")];
+    const themeDefaultColor=theme==="dark"?"rgb(226, 232, 240)":"rgb(30, 41, 59)";
     for(const element of elements){
       const hasText=Array.from(element.childNodes).some(node=>node.nodeType===3 && node.textContent.trim());
       if(!hasText) continue;
@@ -507,7 +508,8 @@ function getMailDisplayTheme(){
         ? doc.defaultView.getComputedStyle(element.parentElement).color
         : "";
       const inherited=style.color===parentColor;
-      if(!inherited) continue;
+      const isThemeDefault=style.color===themeDefaultColor;
+      if(!inherited && !isThemeDefault) continue;
 
       const foreground=parseEmailColor(style.color);
       if(!foreground) continue;
