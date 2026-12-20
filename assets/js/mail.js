@@ -27,7 +27,6 @@
   let currentThreadKey = "";
   let currentThreadMessages = [];
   let composeThreadContext = null;
-  let composeThreadContext = null;
 
   // ── E2EE — Hybrid RSA-OAEP + AES-GCM ──────────────────────
   // Every 360Mail user has an RSA-4096 key pair. The private key is stored
