@@ -264,7 +264,7 @@
     // never leave hidden rows selected (bulk delete would remove them too)
     const visible = new Set(list.map(e => e.id));
     [...selectedIds].forEach(id => { if (!visible.has(id)) selectedIds.delete(id); });
-    $("listCount").textContent = list.length;
+    $("listCount").textContent = window.MailThreads ? MailThreads.groupEmailsByThread(list).length : list.length;
     renderList();
   }
 
