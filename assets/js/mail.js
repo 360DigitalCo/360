@@ -22,9 +22,11 @@
   let editCatId     = null;
   let editCatRules  = [];
   let pendingAttachments = []; // [{ filename, content_type, content (base64), size }]
-  let activeEmailIframe = null;
-  let activeEmailHtml = "";
-  let activeEmailImagesLoaded = false;
+  let activeEmailIframes = [];
+  let activeEmailHtmls = [];
+  let currentThreadKey = "";
+  let currentThreadMessages = [];
+  let composeThreadContext = null;
 
   // ── E2EE — Hybrid RSA-OAEP + AES-GCM ──────────────────────
   // Every 360Mail user has an RSA-4096 key pair. The private key is stored
@@ -601,13 +603,14 @@
 
   if(typeof MutationObserver!=="undefined"){
     const emailThemeObserver=new MutationObserver(()=>{
-      if(!activeEmailIframe || !activeEmailHtml) return;
       const theme=getMailDisplayTheme();
-      if(activeEmailIframe.dataset.mailTheme===theme) return;
-
-      activeEmailIframe.dataset.mailTheme=theme;
-      activeEmailIframe.style.colorScheme=theme;
-      activeEmailIframe.srcdoc=buildEmailSrcdoc(activeEmailHtml,!activeEmailImagesLoaded);
+      activeEmailIframes.forEach((iframe,index)=>{
+        if(!iframe || !activeEmailHtmls[index] || iframe.dataset.mailTheme===theme) return;
+        const imagesLoaded=iframe.dataset.mailImagesLoaded==="true";
+        iframe.dataset.mailTheme=theme;
+        iframe.style.colorScheme=theme;
+        iframe.srcdoc=buildEmailSrcdoc(activeEmailHtmls[index],!imagesLoaded);
+      });
     });
     emailThemeObserver.observe(document.body,{attributes:true,attributeFilter:["class"]});
   }
