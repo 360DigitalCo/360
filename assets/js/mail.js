@@ -347,28 +347,29 @@
   let _lastSelIdx = -1;
 
   function toggleSelect(id, ev) {
-    const threads = window.MailThreads
+    const threads=window.MailThreads
       ? MailThreads.groupEmailsByThread(filteredEmails)
-      : filteredEmails.map(email => ({ latest: email, messages: [email] }));
-    const index = threads.findIndex(thread => thread.latest.id === id);
-    const thread = threads[index];
-    if (!thread) return;
+      : filteredEmails.map(email=>({latest:email,messages:[email]}));
+    const index=threads.findIndex(thread=>thread.latest.id===id);
+    const thread=threads[index];
+    if(!thread) return;
 
-    if (ev && ev.shiftKey && _lastSelIdx >= 0 && index >= 0) {
-      const low = Math.min(_lastSelIdx, index);
-      const high = Math.max(_lastSelIdx, index);
-      for (let i = low; i <= high; i++) {
-        threads[i].messages.forEach(message => selectedIds.add(message.id));
+    if(ev && ev.shiftKey && _lastSelIdx>=0 && index>=0){
+      const low=Math.min(_lastSelIdx,index);
+      const high=Math.max(_lastSelIdx,index);
+      for(let i=low;i<=high;i++){
+        getThreadMessages(threads[i].latest).forEach(message=>selectedIds.add(message.id));
       }
-    } else {
-      const allSelected = thread.messages.every(message => selectedIds.has(message.id));
-      thread.messages.forEach(message => {
-        if (allSelected) selectedIds.delete(message.id);
+    }else{
+      const fullThread=getThreadMessages(thread.latest);
+      const allSelected=fullThread.every(message=>selectedIds.has(message.id));
+      fullThread.forEach(message=>{
+        if(allSelected) selectedIds.delete(message.id);
         else selectedIds.add(message.id);
       });
     }
 
-    if (index >= 0) _lastSelIdx = index;
+    if(index>=0) _lastSelIdx=index;
     updateBulkBar();
     renderList();
   }
@@ -385,8 +386,10 @@
   }
 
   $("checkAllBox")?.addEventListener("change", e => {
-    if (e.target.checked) filteredEmails.forEach(m => selectedIds.add(m.id));
-    else selectedIds.clear();
+    if (e.target.checked) {
+      const threads=window.MailThreads?MailThreads.groupEmailsByThread(filteredEmails):filteredEmails.map(message=>({latest:message}));
+      threads.forEach(thread=>getThreadMessages(thread.latest).forEach(message=>selectedIds.add(message.id)));
+    } else selectedIds.clear();
     updateBulkBar(); renderList();
   });
 
@@ -397,7 +400,8 @@
   });
   $("bulkClearBtn")?.addEventListener("click", () => { selectedIds.clear(); renderList(); });
   $("bulkSelectAllBtn")?.addEventListener("click", () => {
-    filteredEmails.forEach(e => selectedIds.add(e.id));
+    const threads=window.MailThreads?MailThreads.groupEmailsByThread(filteredEmails):filteredEmails.map(message=>({latest:message}));
+    threads.forEach(thread=>getThreadMessages(thread.latest).forEach(message=>selectedIds.add(message.id)));
     renderList();
   });
 
