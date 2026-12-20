@@ -886,8 +886,12 @@
     };
     $("rdForward").onclick=()=>openCompose("", "Fwd: "+(e.subject || ""),
       null, "\n\n--- Forwarded ---\nFrom: "+(e.from_addr || "")+"\n\n"+(e.body_text || stripHtml(e.body_html || "")));
-    $("rdStar").innerHTML='<span data-octicon="'+(e.starred?"star-fill":"star")+'"></span> '+(e.starred?"Unstar":"Star");
-    $("rdStar").onclick=()=>toggleStar(e.id);
+    const threadIsStarred=threadMessages.some(message=>message.starred);
+    $("rdStar").innerHTML='<span data-octicon="'+(threadIsStarred?"star-fill":"star")+'"></span> '+(threadIsStarred?"Unstar":"Star");
+    $("rdStar").onclick=()=>{
+      const target=currentThreadMessages.find(message=>message.starred) || e;
+      toggleStar(target.id);
+    };
     $("rdDelete").onclick=()=>triggerConversationDelete(threadMessages.map(message=>message.id));
     $("rdCancelSchedule").style.display=e.status==="scheduled"?"flex":"none";
     $("rdCancelSchedule").onclick=()=>cancelScheduled(e.id);
@@ -980,23 +984,28 @@
 
   // ── Star ───────────────────────────────────────────────────
   async function toggleStar(id) {
-    const e = allEmails.find(x => x.id === id); if (!e) return;
-    e.starred = !e.starred;
-    await sb.from("inbox").update({ starred: e.starred }).eq("id", id);
-    // Update list item star in place — avoids full re-render scroll reset
-    const btn = document.querySelector(`.mi-star[data-id="${id}"]`);
-    if (btn) {
-      btn.classList.toggle("starred", e.starred);
-      btn.title = e.starred ? "Unstar" : "Star";
-      btn.querySelector("[data-octicon]").dataset.octicon = e.starred ? "star-fill" : "star";
-      if (window.Octicons) Octicons.hydrate(btn);
+    const e=allEmails.find(item=>item.id===id);
+    if(!e) return;
+    e.starred=!e.starred;
+    await sb.from("inbox").update({starred:e.starred}).eq("id",id);
+
+    const threadMessages=window.MailThreads?getThreadMessages(e):[e];
+    const threadStarred=threadMessages.some(message=>message.starred);
+    const btn=document.querySelector('.mi-star[data-id="'+CSS.escape(id)+'"]');
+    if(btn){
+      btn.classList.toggle("starred",threadStarred);
+      btn.title=threadStarred?"Unstar":"Star";
+      const icon=btn.querySelector("[data-octicon]");
+      if(icon) icon.dataset.octicon=threadStarred?"star-fill":"star";
+      if(window.Octicons) Octicons.hydrate(btn);
     }
-    if (selectedId === id) {
-      const rdStar = $("rdStar");
-      rdStar.innerHTML = `<span data-octicon="${e.starred?"star-fill":"star"}"></span> ${e.starred?"Unstar":"Star"}`;
-      if (window.Octicons) Octicons.hydrate(rdStar);
+
+    if(currentThreadMessages.some(message=>message.id===id)){
+      const rdStar=$("rdStar");
+      rdStar.innerHTML='<span data-octicon="'+(threadStarred?"star-fill":"star")+'"></span> '+(threadStarred?"Unstar":"Star");
+      if(window.Octicons) Octicons.hydrate(rdStar);
     }
-    if (currentFolder === "starred") applyFilter();
+    if(currentFolder==="starred") applyFilter();
   }
 
   // ── Delete ─────────────────────────────────────────────────
