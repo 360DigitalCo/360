@@ -26,7 +26,7 @@
         continue;
       }
 
-      if(char==="'" || char===`"` || char==="`"){
+      if(char==="\\x27" || char===String.fromCharCode(34) || char===String.fromCharCode(96)){
         quote=char;
         continue;
       }
@@ -59,8 +59,8 @@
     if(trimmed.length<2) return trimmed;
 
     const quote=trimmed[0];
-    if((quote==="'" || quote==='"' || quote=== "`") && trimmed[trimmed.length-1]===quote){
-      return trimmed.slice(1,-1).replace(/\\([\\'"\`])/g,"$1");
+    if((quote==="\\x27" || quote===String.fromCharCode(34) || quote===String.fromCharCode(96)) && trimmed[trimmed.length-1]===quote){
+      return trimmed.slice(1,-1);
     }
 
     return trimmed;
