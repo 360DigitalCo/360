@@ -724,6 +724,33 @@
     }
 
     appendThreadAttachments(container,message);
+
+    const actions=document.createElement("div");
+    actions.className="mail-thread-message-actions";
+    const replyButton=document.createElement("button");
+    replyButton.type="button";
+    replyButton.className="mail-thread-message-reply";
+    replyButton.textContent="Reply";
+    replyButton.setAttribute("aria-label","Reply to "+(message.from_addr || "this message"));
+    replyButton.addEventListener("click",event=>{
+      event.stopPropagation();
+      const index=currentThreadMessages.findIndex(item=>item.id===message.id);
+      const contextMessages=currentThreadMessages.slice(0,index+1);
+      const headers=window.MailThreads?MailThreads.buildReplyHeaders(contextMessages,message):{};
+      const recipient=message.direction==="out"?message.to_addr:message.from_addr;
+      openCompose(
+        extractEmailAddress(recipient),
+        replySubject(message.subject),
+        null,
+        "",
+        Object.assign({},headers,{
+          messages:contextMessages,
+          threadKey:headers.threadKey || currentThreadKey
+        })
+      );
+    });
+    actions.appendChild(replyButton);
+    container.appendChild(actions);
   }
 
   function renderThreadMessages(messages){
