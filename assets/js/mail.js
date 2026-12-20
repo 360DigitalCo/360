@@ -793,10 +793,11 @@
 
   async function openEmail(id) {
     selectedId=id;
-    const e=allEmails.find(item=>item.id===id);
-    if(!e) return;
+    const selectedEmail=allEmails.find(item=>item.id===id);
+    if(!selectedEmail) return;
 
-    const threadMessages=getThreadMessages(e);
+    const threadMessages=getThreadMessages(selectedEmail);
+    const e=threadMessages[threadMessages.length-1] || selectedEmail;
     currentThreadKey=window.MailThreads ? MailThreads.getThreadKey(e) : String(e.id);
     currentThreadMessages=threadMessages.slice();
     activeEmailIframes=[];
@@ -870,13 +871,13 @@
     $("rdForward").onclick=()=>openCompose("", "Fwd: "+(e.subject || ""),
       null, "\n\n--- Forwarded ---\nFrom: "+(e.from_addr || "")+"\n\n"+(e.body_text || stripHtml(e.body_html || "")));
     $("rdStar").innerHTML='<span data-octicon="'+(e.starred?"star-fill":"star")+'"></span> '+(e.starred?"Unstar":"Star");
-    $("rdStar").onclick=()=>toggleStar(id);
-    $("rdDelete").onclick=()=>triggerDelete(id);
+    $("rdStar").onclick=()=>toggleStar(e.id);
+    $("rdDelete").onclick=()=>triggerDelete(threadMessages.map(message=>message.id));
     $("rdCancelSchedule").style.display=e.status==="scheduled"?"flex":"none";
-    $("rdCancelSchedule").onclick=()=>cancelScheduled(id);
+    $("rdCancelSchedule").onclick=()=>cancelScheduled(e.id);
     if(window.Octicons) Octicons.hydrate($("mailReadContent"));
 
-    if(e.self_destruct && e.direction==="in") await burnEmail(id);
+    if(e.self_destruct && e.direction==="in") await burnEmail(e.id);
   }
 
   // ── Spam & virus detection ─────────────────────────────────
