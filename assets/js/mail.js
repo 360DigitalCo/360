@@ -991,10 +991,12 @@
 
     const threadMessages=window.MailThreads?getThreadMessages(e):[e];
     const threadStarred=threadMessages.some(message=>message.starred);
-    const btn=document.querySelector('.mi-star[data-id="'+CSS.escape(id)+'"]');
+    const btn=document.querySelector('.mi-star[data-id="'+id+'"]');
     if(btn){
       btn.classList.toggle("starred",threadStarred);
       btn.title=threadStarred?"Unstar":"Star";
+      const nextStarTarget=threadMessages.find(message=>message.starred) || e;
+      btn.dataset.id=nextStarTarget.id;
       const icon=btn.querySelector("[data-octicon]");
       if(icon) icon.dataset.octicon=threadStarred?"star-fill":"star";
       if(window.Octicons) Octicons.hydrate(btn);
