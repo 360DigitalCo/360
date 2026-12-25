@@ -1,0 +1,100 @@
+name: Mirror JS to 360 CDN
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "Filename inside assets/js, for example a11y-patch.js"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-js-to-cdn
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out 360
+        uses: actions/checkout@v5
+        with:
+          ref: master
+          fetch-depth: 1
+
+      - name: Validate selected file
+        id: selected
+        shell: bash
+        env:
+          FILE_NAME: ${{ inputs.file }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$FILE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*[.]js$ || "$FILE_NAME" == *".."* ]]; then
+            echo "::error::Enter a .js filename from assets/js, such as a11y-patch.js."
+            exit 1
+          fi
+
+          SOURCE_PATH="assets/js/$FILE_NAME"
+          if [[ ! -f "$SOURCE_PATH" || -L "$SOURCE_PATH" ]]; then
+            echo "::error::assets/js/$FILE_NAME does not exist or is not a regular file."
+            exit 1
+          fi
+
+          echo "file_name=$FILE_NAME" >> "$GITHUB_OUTPUT"
+          echo "source_path=$SOURCE_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Check CDN token
+        shell: bash
+        env:
+          CDN_REPO_TOKEN: ${{ secrets.CDN_REPO_TOKEN }}
+        run: |
+          if [[ -z "$CDN_REPO_TOKEN" ]]; then
+            echo "::error::Add CDN_REPO_TOKEN to 360DigitalCo/360 repository secrets. It needs Contents: Read and write access to 360DigitalCo/cdn."
+            exit 1
+          fi
+
+      - name: Check out CDN
+        uses: actions/checkout@v4
+        with:
+          repository: 360DigitalCo/cdn
+          ref: main
+          token: ${{ secrets.CDN_REPO_TOKEN }}
+          path: cdn
+
+      - name: Mirror file and push
+        shell: bash
+        env:
+          FILE_NAME: ${{ steps.selected.outputs.file_name }}
+          SOURCE_PATH: ${{ steps.selected.outputs.source_path }}
+        run: |
+          set -euo pipefail
+
+          DEST_PATH="assets/$FILE_NAME"
+          cp -- "$SOURCE_PATH" "cdn/$DEST_PATH"
+
+          cd cdn
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -- "$DEST_PATH"
+          if git diff --cached --quiet; then
+            echo "No change: assets/$FILE_NAME already matches the 360 copy." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git commit -m "Mirror $FILE_NAME from 360"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+          {
+            echo "Mirrored `$SOURCE_PATH` to `360DigitalCo/cdn:$DEST_PATH`."
+            echo
+            echo "The CDN repository's Neon publishing workflow will upload it automatically."
+            echo
+            echo "- Site: https://360-search.com/$SOURCE_PATH"
+            echo "- CDN: https://cdn.360-search.com/$FILE_NAME"
+          } >> "$GITHUB_STEP_SUMMARY"
