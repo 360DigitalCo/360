@@ -1,33 +1,65 @@
-# hola, just testing something. you can ignore this file since as of now it has no weight to the repo... 12/14/26
-- name: Delete Package Versions
-  uses: actions/delete-package-versions@v5.0.0
-  with:
-    # Comma separated string of package version ids to delete.
-    package-version-ids: # optional
-    # Owner of the repo containing the package version to delete. Defaults to the owner of the repo running the action.
+name: Release 360 Package
 
-    owner: # optional
-    # Name of the package containing the version to delete.
+on:
+  workflow_run:
+    workflows: ["360 Package"]
+    types: [completed]
+    branches: [master]
 
-    package-name: 
-    # Type of package. Can be one of container, maven, npm, nuget, or rubygems.
+permissions:
+  actions: read
+  contents: write
 
-    package-type: 
-    # Number of versions to delete starting with the oldest version. Defaults to 1.
+concurrency:
+  group: release-360-package-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
 
-    num-old-versions-to-delete: # optional, default is 1
-    # Number of versions to keep starting with the latest version By default keeps no version. To delete all versions set this as 0.
+jobs:
+  release:
+    name: Publish GitHub Release
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download final release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: 360 Release Bundle
+          path: release-bundle
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
 
-    min-versions-to-keep: # optional, default is -1
-    # Regex pattern for package versions to ignore. Defaults to delete all versions.
+      - name: Read release version and date
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE=$(find release-bundle -maxdepth 1 -type f -name '360-Release-Bundle_v*.zip' -print -quit)
+          if [ -z "$ARCHIVE" ]; then
+            echo "The 360 Release Bundle artifact did not contain the expected ZIP file."
+            exit 1
+          fi
 
-    ignore-versions: # optional, default is ^$
-    # Deletes only pre-release versions. The number of pre-release versions to keep can be specified by min-versions-to-keep. When this is set num-old-versions-to-delete and ignore-versions will not be taken into account. By default this is set to false
+          FILENAME=$(basename "$ARCHIVE")
+          if [[ ! "$FILENAME" =~ ^360-Release-Bundle_v(.+)_([0-9]{4}-[0-9]{2}-[0-9]{2})\.zip$ ]]; then
+            echo "Unexpected release archive name: $FILENAME"
+            exit 1
+          fi
 
-    delete-only-pre-release-versions: # optional, default is false
-    # Deletes only untagged versions in case of a container package. Does not work for other package types. The number of untagged versions to keep can be specified by min-versions-to-keep. When this is set num-old-versions-to-delete will not be taken into account. By default this is set to false
+          VERSION="${BASH_REMATCH[1]}"
+          DATE="${BASH_REMATCH[2]}"
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
+          echo "tag=360-v${VERSION}-${DATE}" >> "$GITHUB_OUTPUT"
+          echo "name=360 v${VERSION} Release Bundle (${DATE})" >> "$GITHUB_OUTPUT"
 
-    delete-only-untagged-versions: # optional, default is false
-    # Token with the necessary scopes to delete package versions. If num-old-versions-to-delete is used the token also needs the read packages scope. Defaults to github.token scoped to the repo running the action. To delete package versions of a package outside the repo the action is running in use a Personal Access Token stored as a secret.
-
-    token: # optional, default is ${{ github.token }}
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: ${{ steps.release.outputs.name }}
+          target_commitish: master
+          files: ${{ steps.release.outputs.archive }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
