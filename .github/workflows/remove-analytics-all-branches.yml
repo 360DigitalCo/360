@@ -1,0 +1,108 @@
+name: Remove analytics tracking from all branches
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remove Google Analytics, gtag, and Microsoft Clarity
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          cat > /tmp/remove_tracking.py <<'PY'
+          import pathlib
+          import re
+          import subprocess
+
+          external_script = re.compile(
+              r'<script\\b(?=[^>]*(?:googletagmanager\\.com|google-analytics\\.com|clarity\\.ms))[^>]*>.*?</script\\s*>',
+              re.IGNORECASE | re.DOTALL,
+          )
+          external_iframe = re.compile(
+              r'<iframe\\b(?=[^>]*(?:googletagmanager\\.com|google-analytics\\.com))[^>]*>.*?</iframe\\s*>',
+              re.IGNORECASE | re.DOTALL,
+          )
+          inline_tracking_script = re.compile(
+              r'<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>.*?</script\\s*>',
+              re.IGNORECASE | re.DOTALL,
+          )
+          tracker_markers = re.compile(
+              r'gtag\\s*\\(\\s*[\\'"](?:js|config|event)[\\'"]'
+              r'|googletagmanager\\.com/gtag/js'
+              r'|googletagmanager\\.com/ns'
+              r'|clarity\\.ms/tag'
+              r'|clarity\\s*\\(\\s*[\\'"](?:start|set|identify|consent)[\\'"]'
+              r'|window\\.dataLayer\\s*=',
+              re.IGNORECASE,
+          )
+
+          result = subprocess.run(
+              ["git", "grep", "-Il", "-E",
+               "gtag|googletagmanager|G-[A-Z0-9]{6,}|clarity\\.ms|Microsoft Clarity"],
+              capture_output=True, text=True,
+          )
+          paths = result.stdout.splitlines()
+          changed = []
+
+          for name in paths:
+              path = pathlib.Path(name)
+              if not path.is_file():
+                  continue
+              try:
+                  original = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+
+              updated = external_script.sub("", original)
+              updated = external_iframe.sub("", updated)
+
+              def strip_inline(match):
+                  block = match.group(0)
+                  return "" if tracker_markers.search(block) else block
+
+              updated = inline_tracking_script.sub(strip_inline, updated)
+
+              if updated != original:
+                  path.write_text(updated, encoding="utf-8")
+                  changed.append(name)
+
+          print("Changed files:")
+          for name in changed:
+              print(name)
+          print(f"TRACKING_CLEANUP_CHANGED_FILES={len(changed)}")
+          PY
+
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*'
+          mapfile -t branches < <(git for-each-ref --format='%(refname:short)' refs/remotes/origin | grep -v '^origin/HEAD$' | sed 's#^origin/##' | sort -u)
+
+          for branch in "${branches[@]}"; do
+            echo "::group::Cleaning ${branch}"
+            git fetch origin "${branch}"
+            git checkout --detach "origin/${branch}"
+            python3 /tmp/remove_tracking.py
+
+            if ! git diff --quiet; then
+              git add -u
+              git commit -m "Remove Google Analytics and Microsoft Clarity tracking"
+              git push origin "HEAD:refs/heads/${branch}"
+            else
+              echo "No tracking scripts to remove on ${branch}"
+            fi
+            echo "::endgroup::"
+          done
+
+          echo "All remote branches processed."
