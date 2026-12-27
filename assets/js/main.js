@@ -37,14 +37,6 @@ const version = "3.6.2";
         };
 */
 // Apply the site-wide bold font preference before the rest of the page initializes.
-// Load Electron game detector client when running inside the desktop app
-(function loadElectronGameDetector() {
-  if (!window.electronGames) return;
-  const s = document.createElement('script');
-  s.src = '/assets/js/game-detector-client.js';
-  s.defer = true;
-  document.head.appendChild(s);
-})();
 
 (function applyBoldFontPreference() {
   try {
