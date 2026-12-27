@@ -1,331 +1,511 @@
+<!-- 360 Mail — v4.0.0 -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-    <meta name="referrer" content="no-referrer"/>
-    <title>360 Mail</title>
-    <meta name="description" content="360 Mail keeps your conversations, drafts and delivery controls in one focused workspace."/>
-    <meta name="theme-color" content="#3b82f6"/>
-    <link rel="manifest" href="/manifest.json"/>
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"/>
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
-    <link rel="canonical" href="https://360-search.com/360mail"/>
-
-    <link rel="stylesheet" href="/assets/css/main.css"/>
-    <link rel="stylesheet" href="/assets/css/wide.css"/>
-    <link rel="stylesheet" href="/assets/css/gallium.css"/>
-    <link rel="stylesheet" href="/assets/css/responsive.css"/>
-    <link rel="stylesheet" href="/assets/css/cursor.css"/>
-    <link rel="stylesheet" href="/assets/css/mobile-nav.css"/>
-    <link rel="stylesheet" href="/assets/css/mail.css?v=9"/>
-    <link rel="stylesheet" href="/assets/css/mail-enhancements.css?v=6"/>
-    <link rel="stylesheet" href="/assets/css/mail-root.css?v=2"/>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="/assets/js/360-settings.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1.0" name="viewport"/>
+<meta name="referrer" content="no-referrer"/>
+<title>360 — Mail</title>
+<link href="/manifest.json" rel="manifest"/>
+<meta content="#3b82f6" name="theme-color"/>
+<link href="/favicon-32x32.png" rel="icon" type="image/png"/>
+<link href="/apple-touch-icon.png" rel="apple-touch-icon"/>
+<link href="/assets/css/main.css" rel="stylesheet"/>
+<link href="/assets/css/wide.css" rel="stylesheet"/>
+<link href="/assets/css/gallium.css" rel="stylesheet"/>
+<link href="/assets/css/cursor.css" rel="stylesheet"/>
+<link href="/assets/css/responsive.css" rel="stylesheet"/>
+<link href="/assets/css/mail.css?v=7" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<meta name="description" content="360 Mail — private, encrypted email at @360-search.com. Custom domains free, self-destructing messages, E2EE, and no ads."/>
+<meta property="og:title" content="360 — Mail"/>
+<meta property="og:description" content="Private encrypted email with custom domains, self-destruct, and zero tracking."/>
+<meta property="og:type" content="website"/>
+<link href="https://360-search.com/360mail" rel="canonical"/>
 </head>
-<body class="mail-page">
-    <div class="cursor-dot" aria-hidden="true"></div>
-    <div class="cursor-trail" aria-hidden="true"></div>
-    <div class="cursor-crosshair" aria-hidden="true"></div>
-    <div class="cursor-blob" aria-hidden="true"></div>
+<body>
+<div id="mailBg" aria-hidden="true"></div>
+<div class="cursor-dot"></div>
+<div class="cursor-trail"></div>
+<div class="cursor-crosshair"></div>
+<div class="cursor-blob"></div>
 
-    <div class="auth-top-right">
-        <button class="auth-btn" id="signInBtn" type="button">Sign In</button>
-        <button class="auth-btn" id="signUpBtn" type="button">Sign Up</button>
-        <button class="auth-btn" id="signOutBtn" type="button" style="display:none;">Sign Out</button>
+<!-- Global nav sidebar (handled by main.js) -->
+<button class="sidebar-toggle" id="sidebarToggle"><span data-octicon="three-bars"></span> Menu</button>
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo-mark"></div>
+    <button id="settingsBtn"><span data-octicon="gear"></span></button>
+  </div>
+  <nav class="nav-list">
+    <a class="nav-item" href="/">Home</a>
+    <a class="nav-item" href="/ai">AI</a>
+    <a class="nav-item" href="/weather">Weather</a>
+    <a class="nav-item" href="/translator">Translator</a>
+    <a class="nav-item" href="/stocks">Stocks</a>
+    <a class="nav-item" href="/url-shortener">URL Shortener</a>
+    <a class="nav-item" href="/chat">Chat</a>
+    <a class="nav-item" href="/news">News</a>
+    <a class="nav-item" href="/apps">Apps</a>
+    <a class="nav-item" href="/games">Games</a>
+    <a class="nav-item active" href="/360mail">360Mail</a>
+  </nav>
+  <div class="sidebar-footer"><span id="sidebar-ver">Loading...</span></div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="settings-panel" id="settingsPanel">
+  <h3>Appearance</h3>
+  <div class="settings-label">Theme</div>
+  <div class="theme-swatches">
+    <div class="theme-option"><div class="swatch" data-theme="ocean"></div><span>Ocean</span></div>
+    <div class="theme-option"><div class="swatch" data-theme="midnight"></div><span>Midnight</span></div>
+    <div class="theme-option"><div class="swatch" data-theme="sunset"></div><span>Sunset</span></div>
+    <div class="theme-option"><div class="swatch" data-theme="mint"></div><span>Mint</span></div>
+    <div class="theme-option"><div class="swatch" data-theme="neon"></div><span>Neon</span></div>
+    <div class="theme-option"><div class="swatch" data-theme="mono"></div><span>Mono</span></div>
+  </div>
+  <div class="settings-label" style="margin-top:20px;">Mode</div>
+  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+    <span style="font-size:14px;">Dark mode</span>
+    <input id="darkToggle" type="checkbox"/>
+  </label>
+  <h3 style="margin-top:20px;">Cursor</h3>
+  <div class="settings-label">Style</div>
+  <div class="cursor-options">
+    <div class="cursor-option active" data-cursor="default"><div class="cursor-preview preview-default"></div>Default</div>
+    <div class="cursor-option" data-cursor="dot"><div class="cursor-preview preview-dot"></div>Dot</div>
+    <div class="cursor-option" data-cursor="ring"><div class="cursor-preview preview-ring"></div>Ring</div>
+    <div class="cursor-option" data-cursor="crosshair"><div class="cursor-preview preview-crosshair"></div>Crosshair</div>
+    <div class="cursor-option" data-cursor="blob"><div class="cursor-preview preview-blob"></div>Blob</div>
+    <div class="cursor-option" data-cursor="system"><div class="cursor-preview preview-system"></div>System</div>
+  </div>
+  <div class="cursor-color-row">
+    <label>Cursor color</label>
+    <input id="cursorColorPicker" type="color" value="#3b82f6"/>
+    <button id="cursorColorReset">Reset</button>
+  </div>
+  <div class="temp-unit-box" style="margin-top:20px;">
+    Temp Unit: <span id="tempUnitLabel">°C</span>
+    <button id="tempUnitBtn">Switch</button>
+  </div>
+  <div class="settings-box" style="margin-top:20px;">
+    <div class="settings-label">Background Image</div>
+    <input accept="image/*" class="settings-input" id="bgUpload" type="file"/>
+    <input class="settings-input" id="bgUrlInput" placeholder="Paste image URL…" type="text"/>
+    <button class="settings-btn" id="bgUrlBtn">Apply URL</button>
+    <button class="settings-btn" id="bgResetBtn">Reset</button>
+  </div>
+  <h3 style="margin-top:25px;">Legal</h3>
+  <a class="legal-link" href="/privacypolicy"><span data-octicon="lock"></span> Privacy Policy</a>
+  <a class="legal-link" href="/tos"><span data-octicon="law"></span> Terms of Service</a>
+  <h3 style="margin-top:25px;">About</h3>
+  <details class="about-dropdown">
+    <summary>ℹ️ What is 360?</summary>
+    <p>360 is a next-generation search engine and digital workspace. Built by 360 Digital, Co.</p>
+  </details>
+</div>
+<div class="auth-top-right">
+  <button class="auth-btn" id="signInBtn">Sign In</button>
+  <button class="auth-btn" id="signUpBtn">Sign Up</button>
+  <button class="auth-btn" id="signOutBtn" style="display:none;">Sign Out</button>
+</div>
+<button class="install-banner" id="installBtn" style="display:none;">Install 360</button>
+
+<!-- ── GATE ─────────────────────────────────────────────── -->
+<div class="mail-gate" id="mailGate" style="display:none;">
+  <div class="mail-gate-icon"><span data-octicon="mail"></span></div>
+  <div class="mail-gate-title">360Mail</div>
+  <div class="mail-gate-sub">Sign in to access your encrypted inbox.</div>
+  <button class="mail-gate-btn" onclick="location.href='/account?signin&from=/360mail'">Sign In</button>
+</div>
+
+<!-- ── APP ───────────────────────────────────────────────── -->
+<div class="mail-root" id="mailApp" style="display:none;">
+
+  <!-- Sidebar -->
+  <div class="mail-left" id="mailLeft">
+    <button class="mail-compose-btn" id="composeBtn">
+      <span data-octicon="pencil"></span><span>Compose</span>
+    </button>
+
+    <div class="folder-label">Mailbox</div>
+    <div class="folder-item active" data-builtin="1" data-folder="inbox">
+      <span class="fi-icon"><span data-octicon="mail"></span></span>
+      <span class="fi-name">Inbox</span>
+      <button class="folder-reload-btn" title="Reload"><span data-octicon="hourglass"></span></button>
+      <span class="folder-badge" id="inboxBadge" style="display:none;"></span>
     </div>
-    <button class="install-banner" id="installBtn" type="button" style="display:none;">Install 360</button>
-    <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-controls="sidebar">☰ Menu</button>
-    <aside class="sidebar" id="sidebar" aria-label="360 navigation"><span id="sidebar-slot"></span></aside>
-    <div class="overlay" id="overlay"></div>
-
-    <div class="settings-panel" id="settingsPanel" aria-label="Appearance settings">
-        <h3>Appearance</h3>
-        <div class="settings-label">Theme</div>
-        <div class="theme-swatches">
-            <div class="theme-option"><button class="swatch" data-theme="ocean" type="button" aria-label="Ocean theme"></button><span>Ocean</span></div>
-            <div class="theme-option"><button class="swatch" data-theme="midnight" type="button" aria-label="Midnight theme"></button><span>Midnight</span></div>
-            <div class="theme-option"><button class="swatch" data-theme="sunset" type="button" aria-label="Sunset theme"></button><span>Sunset</span></div>
-            <div class="theme-option"><button class="swatch" data-theme="mint" type="button" aria-label="Mint theme"></button><span>Mint</span></div>
-            <div class="theme-option"><button class="swatch" data-theme="neon" type="button" aria-label="Neon theme"></button><span>Neon</span></div>
-            <div class="theme-option"><button class="swatch" data-theme="mono" type="button" aria-label="Mono theme"></button><span>Mono</span></div>
-        </div>
-        <div class="settings-label" style="margin-top:20px;">Mode</div>
-        <label class="mail-settings-inline"><span>Dark mode</span><input id="darkToggle" type="checkbox"/></label>
-        <h3 style="margin-top:20px;">Cursor</h3>
-        <div class="settings-label">Style</div>
-        <div class="cursor-options">
-            <div class="cursor-option active" data-cursor="default"><div class="cursor-preview preview-default"></div>Default</div>
-            <div class="cursor-option" data-cursor="dot"><div class="cursor-preview preview-dot"></div>Dot</div>
-            <div class="cursor-option" data-cursor="ring"><div class="cursor-preview preview-ring"></div>Ring</div>
-            <div class="cursor-option" data-cursor="crosshair"><div class="cursor-preview preview-crosshair"></div>Crosshair</div>
-            <div class="cursor-option" data-cursor="blob"><div class="cursor-preview preview-blob"></div>Blob</div>
-            <div class="cursor-option" data-cursor="system"><div class="cursor-preview preview-system"></div>System</div>
-        </div>
-        <div class="cursor-color-row"><label for="cursorColorPicker">Cursor color</label><input id="cursorColorPicker" type="color" value="#3b82f6"/><button id="cursorColorReset" type="button">Reset</button></div>
-        <h3 style="margin-top:20px;">Background</h3>
-        <div class="settings-box">
-            <div class="settings-label">Background image</div>
-            <input accept="image/*" class="settings-input" id="bgUpload" type="file"/>
-            <input class="settings-input" id="bgUrlInput" placeholder="Paste image URL…" type="url"/>
-            <button class="settings-btn" id="bgUrlBtn" type="button">Apply URL</button>
-            <button class="settings-btn" id="bgResetBtn" type="button">Reset background</button>
-        </div>
-        <h3 style="margin-top:25px;">Legal</h3>
-        <a class="legal-link" href="/privacypolicy">Privacy Policy</a>
-        <a class="legal-link" href="/tos">Terms of Service</a>
+    <div class="folder-item" data-builtin="1" data-folder="sent">
+      <span class="fi-icon"><span data-octicon="paper-airplane"></span></span>
+      <span class="fi-name">Sent</span>
+      <button class="folder-reload-btn" title="Reload"><span data-octicon="hourglass"></span></button>
+    </div>
+    <div class="folder-item" data-builtin="1" data-folder="starred">
+      <span class="fi-icon"><span data-octicon="star"></span></span>
+      <span class="fi-name">Starred</span>
+      <button class="folder-reload-btn" title="Reload"><span data-octicon="hourglass"></span></button>
+    </div>
+    <div class="folder-item" data-builtin="1" data-folder="scheduled">
+      <span class="fi-icon"><span data-octicon="hourglass"></span></span>
+      <span class="fi-name">Scheduled</span>
+      <button class="folder-reload-btn" title="Reload"><span data-octicon="hourglass"></span></button>
+      <span class="folder-badge" id="scheduledBadge" style="display:none;"></span>
     </div>
 
-    <main class="mail-gate" id="mailGate" style="display:none;">
-        <div class="mail-gate-icon"><span data-octicon="mail"></span></div>
-        <div class="mail-gate-title">360 Mail</div>
-        <div class="mail-gate-sub">Sign in to access your mailbox.</div>
-        <a class="mail-gate-btn" href="/account?signin&amp;from=/360mail">Sign In</a>
-    </main>
+    <div class="folder-label" id="customFolderLabel" style="display:none;">
+      Categories
+      <button class="folder-add-btn" id="catLabelAddBtn" title="Add category" aria-label="Add category">＋</button>
+    </div>
+    <div id="customFolderList"></div>
 
-    <main class="mail-root" id="mailApp" aria-label="360 Mail" style="display:none;">
-        <header class="mail-app-header">
-            <a class="mail-app-brand" href="/360mail" aria-label="360 Mail home">
-                <span class="mail-brand-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
-                </span>
-                <span>360 Mail</span>
-            </a>
-            <label class="mail-global-search" for="mailSearch">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
-                <input id="mailSearch" type="search" placeholder="Search mail" autocomplete="off" aria-label="Search mail" title="Search operators: from:, to:, subject:, is:unread, is:read, is:starred, is:scheduled, is:encrypted, has:attachment"/>
-            </label>
-            <div class="mail-header-actions">
-                <label class="mail-view-select" for="mailLayoutSelect"><span>View</span>
-                    <select id="mailLayoutSelect" aria-label="Reading layout">
-                        <option value="split">Side panel</option>
-                        <option value="bottom">Below list</option>
-                        <option value="focus">Focus reader</option>
-                        <option value="full">Full reader</option>
-                    </select>
-                </label>
-                <button class="mail-header-icon" id="mailShortcutsBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/></svg>
-                </button>
-                <button class="mail-header-icon" id="mailHeaderSettingsBtn" type="button" aria-label="Mail settings" title="Mail settings">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></svg>
-                </button>
-            </div>
-        </header>
+    <div class="folder-section-gap"></div>
 
-        <div class="mail-workspace-grid">
-            <aside class="mail-left" id="mailLeft" aria-label="Mail folders">
-                <button class="mail-compose-btn" id="composeBtn" type="button">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-                    <span>Compose</span>
-                </button>
+    <!-- Custom domains panel -->
+    <div class="folder-label">
+      Domains
+      <button class="folder-add-btn" id="addDomainBtn" title="Add domain">＋</button>
+    </div>
+    <div id="domainList" class="domain-list"></div>
 
-                <div class="folder-label">Mailbox</div>
-                <div class="folder-item active" data-builtin="1" data-folder="inbox"><span class="fi-icon"><span data-octicon="inbox"></span></span><span class="fi-name">Inbox</span><span class="folder-badge" id="inboxBadge" style="display:none;"></span><button class="folder-reload-btn" type="button" title="Reload inbox" aria-label="Reload inbox"><span data-octicon="sync"></span></button></div>
-                <div class="folder-item" data-builtin="1" data-folder="sent"><span class="fi-icon"><span data-octicon="paper-airplane"></span></span><span class="fi-name">Sent</span><button class="folder-reload-btn" type="button" title="Reload sent" aria-label="Reload sent"><span data-octicon="sync"></span></button></div>
-                <div class="folder-item" data-builtin="1" data-folder="starred"><span class="fi-icon"><span data-octicon="star"></span></span><span class="fi-name">Starred</span><button class="folder-reload-btn" type="button" title="Reload starred" aria-label="Reload starred"><span data-octicon="sync"></span></button></div>
-                <div class="folder-item" data-builtin="1" data-folder="snoozed"><span class="fi-icon"><span data-octicon="clock"></span></span><span class="fi-name">Snoozed</span><button class="folder-reload-btn" type="button" title="Reload snoozed" aria-label="Reload snoozed"><span data-octicon="sync"></span></button></div>
-                <div class="folder-item" data-builtin="1" data-folder="drafts"><span class="fi-icon"><span data-octicon="file"></span></span><span class="fi-name">Drafts</span><span class="folder-badge" id="draftsBadge" style="display:none;"></span></div>
-                <div class="folder-item" data-builtin="1" data-folder="scheduled"><span class="fi-icon"><span data-octicon="hourglass"></span></span><span class="fi-name">Scheduled</span><span class="folder-badge" id="scheduledBadge" style="display:none;"></span><button class="folder-reload-btn" type="button" title="Reload scheduled" aria-label="Reload scheduled"><span data-octicon="sync"></span></button></div>
-                <div class="folder-item" data-builtin="1" data-folder="archive"><span class="fi-icon"><span data-octicon="archive"></span></span><span class="fi-name">Archive</span></div>
-                <div class="folder-item" data-builtin="1" data-folder="spam"><span class="fi-icon"><span data-octicon="alert"></span></span><span class="fi-name">Spam</span></div>
-                <div class="folder-item" data-builtin="1" data-folder="trash"><span class="fi-icon"><span data-octicon="trash"></span></span><span class="fi-name">Trash</span><span class="folder-badge" id="trashBadge" style="display:none;"></span></div>
+    <div class="folder-section-gap"></div>
 
-                <div class="folder-label folder-label-row" id="customFolderLabel" style="display:none;">Categories <button class="folder-add-btn" id="catLabelAddBtn" type="button" title="Add category" aria-label="Add category">+</button></div>
-                <div id="customFolderList"></div>
+    <div class="folder-item" id="addCategoryBtnAlt" style="cursor:pointer;">
+      <span class="fi-icon">＋</span>
+      <span class="fi-name">New Category</span>
+    </div>
 
-                <div class="folder-label folder-label-row">Domains <button class="folder-add-btn" id="addDomainBtn" type="button" title="Add domain" aria-label="Add domain">+</button></div>
-                <div id="domainList" class="domain-list"></div>
-                <button class="folder-item folder-add-category" id="addCategoryBtnAlt" type="button"><span class="fi-icon">+</span><span class="fi-name">New category</span></button>
+    <div class="mail-address-pill" id="myAddressPill">Loading…</div>
 
-                <div class="mail-folder-spacer"></div>
-                <div class="mail-address-pill" id="myAddressPill">Loading address…</div>
-                <div class="mail-security-strip" id="mailSecurityStrip" style="display:none;"><span data-octicon="lock"></span><span id="securityLabel">Encryption depends on recipient keys</span></div>
-                <button class="folder-item mail-settings-link" id="mailSettingsBtn" type="button"><span class="fi-icon"><span data-octicon="gear"></span></span><span class="fi-name">Settings</span></button>
-            </aside>
+    <!-- Security status strip -->
+    <div class="mail-security-strip" id="mailSecurityStrip" style="display:none;">
+      <span data-octicon="lock"></span> <span id="securityLabel">E2EE active</span>
+    </div>
 
-            <section class="mail-list-panel" id="mailListPanel" aria-label="Message list">
-                <div class="ml-toolbar">
-                    <label class="ml-check-all-wrap" title="Select all conversations"><input type="checkbox" id="checkAllBox" class="ml-check-all" aria-label="Select all conversations"/><span aria-hidden="true"></span></label>
-                    <button class="ml-toolbar-btn" id="listReloadBtn" type="button" title="Reload" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M20 12a8 8 0 0 0-13.7-5.7L4 8.5M4 17v-5h5"/><path d="M4 12a8 8 0 0 0 13.7 5.7L20 15.5"/></svg></button>
-                    <span class="mail-list-title" id="listTitle">Inbox</span>
-                    <span class="mail-list-count" id="listCount">0</span>
-                    <div class="mail-category-picker" id="mailCategoryPicker">
-                        <button class="mail-category-trigger" id="mailCategoryMenuBtn" type="button" aria-label="Browse categories" aria-haspopup="menu" aria-expanded="false" aria-controls="mailCategoryMenu"><span data-octicon="tag"></span><span id="mailCategoryLabel">Categories</span><span data-octicon="chevron-down"></span></button>
-                        <div class="mail-category-menu" id="mailCategoryMenu" role="menu" aria-labelledby="mailCategoryMenuBtn" hidden>
-                            <div class="mail-category-menu-heading">Your categories</div>
-                            <div class="mail-category-menu-items" id="mailCategoryMenuItems" role="group" aria-label="Available categories"></div>
-                            <div class="mail-category-menu-footer"><button class="mail-category-create" id="mailCategoryCreateButton" type="button" role="menuitem"><span data-octicon="plus"></span> New category</button></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="ml-tabs" id="mlTabs">
-                    <button class="ml-tab active" data-tab="all" type="button">Primary</button>
-                    <button class="ml-tab" data-tab="social" type="button">Social</button>
-                    <button class="ml-tab" data-tab="promotions" type="button">Promotions</button>
-                </div>
-                <div class="mail-bulk-bar" id="bulkBar" style="display:none;">
-                    <span id="bulkCount">0 selected</span>
-                    <button id="bulkSelectAllBtn" type="button">All</button>
-                    <button id="bulkClearBtn" type="button">Clear</button>
-                    <button id="bulkArchiveBtn" type="button">Archive</button>
-                    <button id="bulkSpamBtn" type="button">Spam</button>
-                    <button id="bulkSnoozeBtn" type="button">Snooze</button>
-                    <button id="bulkUnreadBtn" type="button">Mark unread</button>
-                    <button id="bulkDeleteBtn" class="mail-bulk-delete" type="button">Move to Trash</button>
-                </div>
-                <div class="mail-list-scroll" id="mailListScroll">
-                    <div id="mailSkeletons" class="mail-skeleton-list">
-                        <div class="mail-skeleton"><div class="sk-line" style="width:54%"></div><div class="sk-line" style="width:82%"></div><div class="sk-line" style="width:40%"></div></div>
-                        <div class="mail-skeleton"><div class="sk-line" style="width:62%"></div><div class="sk-line" style="width:76%"></div><div class="sk-line" style="width:50%"></div></div>
-                        <div class="mail-skeleton"><div class="sk-line" style="width:47%"></div><div class="sk-line" style="width:88%"></div><div class="sk-line" style="width:35%"></div></div>
-                    </div>
-                    <div id="mailRetryLoad" style="display:none;"><button class="mail-retry-load" type="button">Try again</button></div>
-                </div>
-                <div class="mail-list-footer"><span id="mailLoadNewer" hidden></span><button id="mailLoadMore" class="mail-load-more-btn" type="button" style="display:none;">Load older messages</button></div>
-            </section>
+    <div style="flex:1"></div>
+    <div class="folder-item" id="mailSettingsBtn" title="Settings">
+      <span class="fi-icon"><span data-octicon="gear"></span></span>
+      <span class="fi-name">Settings</span>
+    </div>
+  </div>
 
-            <section class="mail-read-pane" id="mailReadPane" aria-label="Message reader">
-                <div class="mail-no-select" id="noMailSelected">
-                    <div class="mail-no-select-icon"><span data-octicon="mail"></span></div>
-                    <div class="mail-no-select-text">Choose a conversation</div>
-                    <div class="mail-no-select-sub">Your message will open here.</div>
-                </div>
-                <div id="mailReadContent" class="mail-read-content" style="display:none;">
-                    <div class="mrd-topbar">
-                        <button class="mra-btn" id="rdReply" type="button"><span data-octicon="reply"></span> Reply</button>
-                        <button class="mra-btn" id="rdForward" type="button"><span data-octicon="forward"></span> Forward</button>
-                        <button class="mra-btn" id="rdPrint" type="button"><span data-octicon="file-pdf"></span> Print</button>
-                        <span class="reader-toolbar-spacer"></span>
-                        <button class="mra-btn" id="rdUnread" type="button" aria-label="Mark unread" title="Mark unread"><span data-octicon="mail"></span></button>
-                        <button class="mra-btn" id="rdArchive" type="button" aria-label="Archive conversation" title="Archive"><span data-octicon="archive"></span></button>
-                        <button class="mra-btn" id="rdSpam" type="button" aria-label="Move conversation to Spam" title="Spam"><span data-octicon="alert"></span></button>
-                        <button class="mra-btn" id="rdBlockSender" type="button" aria-label="Block sender" title="Block sender"><span data-octicon="shield-x"></span></button>
-                        <button class="mra-btn" id="rdSnooze" type="button" aria-label="Snooze conversation" title="Snooze"><span data-octicon="clock"></span></button>
-                        <button class="mra-btn" id="rdStar" type="button" aria-label="Star conversation" title="Star"><span data-octicon="star"></span></button>
-                        <button class="mra-btn danger" id="rdCancelSchedule" type="button" style="display:none;"><span data-octicon="hourglass"></span> Cancel send</button>
-                        <button class="mra-btn danger" id="rdDelete" type="button" aria-label="Move conversation to Trash" title="Move to Trash"><span data-octicon="trash"></span></button>
-                    </div>
-                    <div class="mail-reader-heading">
-                        <div class="mail-reader-heading-top">
-                            <button class="mra-btn mra-back" id="rdBack" type="button" aria-label="Back to messages" title="Back to messages"><span data-octicon="arrow-left"></span></button>
-                            <div class="mrd-subject-row"><h1 class="mrh-subject" id="rdSubject"></h1><div class="mrh-badges" id="rdBadges"></div></div>
-                        </div>
-                        <div class="mrd-sender-row">
-                            <div class="mrd-avatar" id="rdAvatar" aria-label="Sender profile photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></div>
-                            <div class="mrd-sender-info"><div class="mrd-sender-name" id="rdFrom"></div><div class="mrd-sender-addr" id="rdAddr"></div></div>
-                            <time class="mrd-time" id="rdTime"></time>
-                        </div>
-                    </div>
-                    <div class="mail-read-body" id="rdBody"></div>
-                </div>
+  <!-- List panel -->
+  <div class="mail-list-panel" id="mailListPanel">
+    <!-- Toolbar row: checkbox-all, reload, search -->
+    <div class="ml-toolbar">
+      <label class="ml-check-all-wrap" title="Select all">
+        <input type="checkbox" id="checkAllBox" class="ml-check-all" aria-label="Select all messages"/>
+      </label>
+      <button class="ml-toolbar-btn" id="listReloadBtn" title="Reload" aria-label="Reload"><span data-octicon="hourglass"></span></button>
+      <div class="ml-search-wrap">
+        <span class="ml-search-icon"><span data-octicon="search"></span></span>
+        <input id="mailSearch" placeholder="Search mail" type="search" autocomplete="off" aria-label="Search mail"/>
+      </div>
+      <span id="listTitle" style="display:none;"></span>
+      <div class="mail-list-count" id="listCount">0</div>
+    </div>
+    <!-- Category tabs -->
+    <div class="ml-tabs" id="mlTabs">
+      <button class="ml-tab active" data-tab="all">Primary</button>
+      <button class="ml-tab" data-tab="social">Social</button>
+      <button class="ml-tab" data-tab="promotions">Promotions</button>
+    </div>
+    <!-- Bulk action bar -->
+    <div class="mail-bulk-bar" id="bulkBar">
+      <span id="bulkCount">0 selected</span>
+      <button id="bulkSelectAllBtn">All</button>
+      <button id="bulkClearBtn">Clear</button>
+      <button class="mail-bulk-delete" id="bulkDeleteBtn">Delete</button>
+    </div>
+    <div class="mail-list-scroll" id="mailListScroll">
+      <div id="mailSkeletons">
+        <div class="mail-skeleton"><div class="sk-line" style="width:55%"></div><div class="sk-line" style="width:80%"></div><div class="sk-line" style="width:40%"></div></div>
+        <div class="mail-skeleton"><div class="sk-line" style="width:62%"></div><div class="sk-line" style="width:75%"></div><div class="sk-line" style="width:50%"></div></div>
+        <div class="mail-skeleton"><div class="sk-line" style="width:45%"></div><div class="sk-line" style="width:88%"></div><div class="sk-line" style="width:35%"></div></div>
+        <div class="mail-skeleton"><div class="sk-line" style="width:70%"></div><div class="sk-line" style="width:60%"></div><div class="sk-line" style="width:55%"></div></div>
+      </div>
+    </div>
+  </div>
 
-                <section id="mailSettings" class="mail-settings-view" style="display:none;">
-                    <header class="mail-settings-heading"><div><div class="mail-settings-eyebrow">360 Mail</div><h1>Settings</h1></div><button id="mailSettingsClose" class="mail-header-icon" type="button" aria-label="Close settings"><span data-octicon="x"></span></button></header>
-                    <div class="msettings-wrap">
-                        <div class="msettings-section">Display</div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Reading layout</div><div class="msettings-sub">Choose where conversations open.</div></div><select class="msettings-select" id="msReadingLayout"><option value="split">Side panel</option><option value="bottom">Below list</option><option value="focus">Focus reader</option><option value="full">Full reader</option></select></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Message density</div><div class="msettings-sub">Adjust the amount of space in the message list.</div></div><select class="msettings-select" id="msMailDensity"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Preview text</div><div class="msettings-sub">Show message previews in the list.</div></div><select class="msettings-select" id="msPreviewLines"><option value="0">Off</option><option value="1">1 line</option><option value="2">2 lines</option></select></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Message order</div><div class="msettings-sub">Choose whether the sender or subject appears first.</div></div><select class="msettings-select" id="msListOrder"><option value="sender">Sender first</option><option value="subject">Subject first</option></select></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Sender images</div><div class="msettings-sub">Show public profile photos when available.</div></div><label class="opt-switch"><input type="checkbox" id="msSenderImages" checked/><span class="slider"></span></label></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Inbox view</div><div class="msettings-sub">Choose the standard 360 Mail list or compact view.</div></div><select class="msettings-select" id="msInboxView"><option value="classic">360 Mail</option><option value="gmail">Compact inbox</option></select></div>
-
-                        <div class="msettings-section">Mailbox rules</div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Automatic organization</div><div class="msettings-sub">Apply actions to incoming messages based on sender, recipient, subject or content.</div></div><button class="msettings-btn" id="msAddMailRule" type="button">Create rule</button></div>
-                        <div id="msMailRuleList" class="mail-rule-list"></div><div id="mailRuleListStatus" class="mail-rule-status" role="status" aria-live="polite"></div>
-
-                        <div class="msettings-section">Privacy and security</div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Recipient-key encryption</div><div class="msettings-sub">Message content is encrypted for supported 360 recipients when a recipient key is available. Attachments and external SMTP delivery are not end-to-end encrypted.</div></div><span class="msettings-badge">Conditional</span></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Public key fingerprint</div><div class="msettings-sub" id="msPubkeyFp">Generating…</div></div><button class="msettings-btn" id="msRegenKey" type="button">Regenerate</button></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Block remote images by default</div><div class="msettings-sub">Prevent remote tracking pixels from loading automatically.</div></div><label class="opt-switch"><input type="checkbox" id="msBlockImages" checked/><span class="slider"></span></label></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Client-side threat detection</div><div class="msettings-sub">Use authentication verdicts and local checks to flag suspicious messages.</div></div><label class="opt-switch"><input type="checkbox" id="msThreatDetect" checked/><span class="slider"></span></label></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Warn on executable attachments</div><div class="msettings-sub">Warn based on potentially risky file extensions.</div></div><label class="opt-switch"><input type="checkbox" id="msWarnExec" checked/><span class="slider"></span></label></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Sender spoofing detection</div><div class="msettings-sub">Compare known brands and link destinations with the sender domain.</div></div><label class="opt-switch"><input type="checkbox" id="msSpoofDetect" checked/><span class="slider"></span></label></div>
-
-                        <div class="msettings-section">Custom domains</div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Add a custom domain</div><div class="msettings-sub">Receive mail at an address on your own domain.</div></div><button class="msettings-btn" id="msAddDomainBtn" type="button">Add domain</button></div>
-                        <div id="msSettingsDomainList"></div>
-                        <div class="msettings-section">Notifications</div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Browser notifications</div><div class="msettings-sub">Get notified when new mail arrives.</div></div><button class="msettings-btn" id="msNotifyBtn" type="button">Enable</button></div>
-                        <div class="msettings-section">Mailbox maintenance</div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Empty Trash</div><div class="msettings-sub">Permanently remove messages currently in Trash.</div></div><button class="msettings-btn danger" id="emptyTrashBtn" type="button">Empty Trash</button></div>
-                        <div class="msettings-row"><div class="msettings-info"><div class="msettings-label">Keyboard shortcuts</div><div class="msettings-sub">Open the shortcut reference.</div></div><button class="msettings-btn" id="mailShortcutsBtnSettings" type="button">View shortcuts</button></div>
-                    </div>
-                </section>
-            </section>
+  <!-- Reading pane -->
+  <div class="mail-read-pane" id="mailReadPane">
+    <div class="mail-no-select" id="noMailSelected">
+      <div class="mail-no-select-icon"><span data-octicon="mail"></span></div>
+      <div class="mail-no-select-text">Select a message to read</div>
+      <div class="mail-no-select-sub">Your inbox is end-to-end encrypted</div>
+    </div>
+    <div id="mailReadContent" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+      <!-- Top action bar -->
+      <div class="mrd-topbar">
+        <button class="mra-btn" id="rdBack" style="display:none;"><span data-octicon="reply"></span></button>
+        <button class="mra-btn" id="rdReply"><span data-octicon="reply"></span> Reply</button>
+        <button class="mra-btn" id="rdForward"><span data-octicon="forward"></span> Forward</button>
+        <div style="flex:1"></div>
+        <button class="mra-btn" id="rdStar"><span data-octicon="star"></span></button>
+        <button class="mra-btn danger" id="rdCancelSchedule" style="display:none;"><span data-octicon="hourglass"></span> Cancel send</button>
+        <button class="mra-btn danger" id="rdDelete"><span data-octicon="trash"></span></button>
+      </div>
+      <!-- Subject -->
+      <div class="mrd-subject-row">
+        <div class="mrh-subject" id="rdSubject"></div>
+        <div class="mrh-badges" id="rdBadges"></div>
+      </div>
+      <!-- Sender row with avatar -->
+      <div class="mrd-sender-row">
+        <div class="mrd-avatar" id="rdAvatar">?</div>
+        <div class="mrd-sender-info">
+          <div class="mrd-sender-name" id="rdFrom"></div>
+          <div class="mrd-sender-addr" id="rdAddr"></div>
         </div>
-    </main>
+        <div class="mrd-time" id="rdTime"></div>
+      </div>
+      <div class="mail-read-body" id="rdBody"></div>
+    </div>
+    <!-- Settings panel -->
+    <div id="mailSettings" style="display:none;flex-direction:column;flex:1;overflow-y:auto;">
+      <div class="msettings-wrap">
+        <div class="msettings-title">Mail Settings</div>
 
-    <section class="compose-modal" id="composeModal" role="dialog" aria-modal="true" aria-labelledby="composeTitle">
-        <div class="compose-box">
-            <div class="compose-header"><h2 class="compose-title" id="composeTitle">New message</h2><span class="compose-header-status" id="draftSaveStatus" aria-live="polite"></span><button class="compose-close" id="composeClose" type="button" aria-label="Close compose"><span data-octicon="x"></span></button></div>
-            <div class="compose-fields">
-                <div class="compose-field"><label for="cTo">To</label><input id="cTo" type="email" placeholder="recipient@example.com" autocomplete="off"/><div id="contactSuggestions" class="contact-suggestions" role="listbox" hidden></div></div>
-                <div class="compose-field"><label for="cSubject">Subject</label><input id="cSubject" type="text" placeholder="Subject"/></div>
-            </div>
-            <div id="cE2eeIndicator" class="compose-e2ee"></div>
-            <div class="compose-toolbar" role="toolbar" aria-label="Message formatting">
-                <button class="fmt-btn" data-cmd="bold" type="button" title="Bold"><b>B</b></button>
-                <button class="fmt-btn" data-cmd="italic" type="button" title="Italic"><i>I</i></button>
-                <button class="fmt-btn" data-cmd="underline" type="button" title="Underline"><u>U</u></button>
-                <button class="fmt-btn" data-cmd="strikeThrough" type="button" title="Strikethrough"><s>S</s></button>
-                <span class="fmt-sep"></span>
-                <select class="fmt-select" id="cFontSize" title="Font size" aria-label="Font size"><option value="2">Small</option><option value="3" selected>Normal</option><option value="5">Large</option><option value="7">Huge</option></select>
-                <span class="fmt-sep"></span>
-                <button class="fmt-btn" data-cmd="insertUnorderedList" type="button" title="Bulleted list">≡</button>
-                <button class="fmt-btn" data-cmd="insertOrderedList" type="button" title="Numbered list">1.</button>
-                <button class="fmt-btn" data-cmd="createLink" type="button" title="Insert link"><span data-octicon="link"></span></button>
-                <button class="fmt-btn fmt-btn-html" id="cHtmlToggle" type="button" title="Edit raw HTML">&lt;/&gt;</button>
-            </div>
-            <div class="compose-body-wrap">
-                <div class="compose-editor" contenteditable="true" data-placeholder="Write your message…" id="cEditor" role="textbox" aria-label="Email message" aria-multiline="true" spellcheck="false" autocorrect="off" autocomplete="off"></div>
-                <textarea class="compose-html-source" id="cHtmlSource" placeholder="<p>Raw HTML…</p>" spellcheck="false"></textarea>
-            </div>
-            <div class="mail-local-writing-hint" id="localWritingHint" aria-live="polite" hidden></div>
-            <div class="compose-attach-row"><button class="c-attach-btn" id="cAttachBtn" type="button"><span data-octicon="paperclip"></span> Attach</button><input id="cAttachInput" multiple type="file" hidden/><div id="cAttachList"></div></div>
-            <div class="compose-options">
-                <div class="compose-opt-row"><div class="compose-opt-text"><div class="compose-opt-label">Email expiration</div><div class="compose-opt-sub">Automatically delete after a chosen date.</div><div class="compose-opt-input" id="cExpireInputWrap"><input id="cExpireAt" type="datetime-local" aria-label="Expiration date and time"/></div></div><label class="opt-switch"><input id="cExpireToggle" type="checkbox"/><span class="slider"></span></label></div>
-                <div class="compose-opt-row"><div class="compose-opt-text"><div class="compose-opt-label">Self-destruct after reading</div><div class="compose-opt-sub">Remove the message from the recipient inbox after it is opened.</div></div><label class="opt-switch"><input id="cSelfDestructToggle" type="checkbox"/><span class="slider"></span></label></div>
-                <div class="compose-opt-row" id="cScheduleRow" style="display:none;"><div class="compose-opt-text"><div class="compose-opt-label">Schedule delivery</div><div class="compose-opt-sub">Choose when this message should be sent.</div></div><input id="cScheduleAt" type="datetime-local" aria-label="Scheduled delivery time"/></div>
-            </div>
-            <footer class="compose-footer"><button class="compose-send-btn" id="cSendBtn" type="button"><span data-octicon="paper-airplane"></span> Send</button><button class="compose-schedule-btn" id="cScheduleBtn" type="button"><span data-octicon="clock"></span> Schedule</button><span class="compose-status" id="cStatus" role="status" aria-live="polite"></span></footer>
+        <div class="msettings-section">Security & Encryption</div>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">End-to-end encryption</div>
+            <div class="msettings-sub">Messages to 360Mail users are encrypted with your RSA-2048 key. Your private key never leaves this device.</div>
+          </div>
+          <span class="msettings-badge green">Active</span>
         </div>
-    </section>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">Public key fingerprint</div>
+            <div class="msettings-sub" id="msPubkeyFp">Generating…</div>
+          </div>
+          <button class="msettings-btn" id="msRegenKey">Regenerate</button>
+        </div>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">Block remote images by default</div>
+            <div class="msettings-sub">Prevents tracking pixels in emails.</div>
+          </div>
+          <label class="opt-switch"><input type="checkbox" id="msBlockImages" checked/><span class="slider"></span></label>
+        </div>
 
-    <div class="modal-overlay" id="confirmOverlay"><div class="modal-box"><div class="modal-title">Delete message?</div><div class="modal-sub">This action permanently removes the message from your mailbox.</div><div class="modal-actions"><button class="modal-cancel" id="confirmCancel" type="button">Cancel</button><button class="modal-confirm danger" id="confirmDelete" type="button">Delete</button></div></div></div>
+        <div class="msettings-section">Spam & Threat Protection</div>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">Client-side threat detection</div>
+            <div class="msettings-sub">Scans subject, body, and attachments for phishing, spoofing, and malware indicators.</div>
+          </div>
+          <label class="opt-switch"><input type="checkbox" id="msThreatDetect" checked/><span class="slider"></span></label>
+        </div>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">Warn on executable attachments</div>
+            <div class="msettings-sub">Highlights .exe, .scr, .bat, .js and other risky file types.</div>
+          </div>
+          <label class="opt-switch"><input type="checkbox" id="msWarnExec" checked/><span class="slider"></span></label>
+        </div>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">Sender spoofing detection</div>
+            <div class="msettings-sub">Flags emails where the display name impersonates a brand but the domain doesn't match.</div>
+          </div>
+          <label class="opt-switch"><input type="checkbox" id="msSpoofDetect" checked/><span class="slider"></span></label>
+        </div>
 
-    <div class="modal-overlay" id="catModal"><div class="modal-box"><div class="modal-title">New category</div><div class="cat-form-row"><label for="catName">Name</label><input id="catName" placeholder="e.g. Work" type="text"/></div><div class="cat-form-row"><label for="catColor">Color</label><input id="catColor" type="color" value="#3b82f6"/></div><div class="mail-modal-hint">Messages from these addresses will be placed in this category.</div><div class="rule-list" id="ruleList"></div><div class="rule-add-row"><input id="ruleInput" placeholder="sender@example.com" type="email"/><button id="ruleAddBtn" type="button">Add</button></div><div class="modal-actions"><button class="modal-cancel" id="catModalCancel" type="button">Cancel</button><button class="modal-confirm" id="catModalSave" type="button">Create category</button></div></div></div>
+        <div class="msettings-section">Custom Domains</div>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">Add a custom domain</div>
+            <div class="msettings-sub">Receive mail at you@yourdomain.com — free, no catch.</div>
+          </div>
+          <button class="msettings-btn" id="msAddDomainBtn">Add domain</button>
+        </div>
+        <div id="msSettingsDomainList" style="padding:0 28px 8px;"></div>
 
-    <div class="modal-overlay" id="catEditModal"><div class="modal-box"><div class="modal-title">Edit category</div><div class="cat-form-row"><label for="catEditName">Name</label><input id="catEditName" type="text"/></div><div class="cat-form-row"><label for="catEditColor">Color</label><input id="catEditColor" type="color"/></div><div class="mail-modal-hint">Sender rules</div><div class="rule-list" id="editRuleList"></div><div class="rule-add-row"><input id="editRuleInput" placeholder="sender@example.com" type="email"/><button id="editRuleAddBtn" type="button">Add</button></div><div class="modal-actions"><button class="modal-cancel" id="catEditCancel" type="button">Cancel</button><button class="modal-confirm danger" id="catEditDelete" type="button" style="margin-right:auto;">Delete</button><button class="modal-confirm" id="catEditSave" type="button">Save</button></div></div></div>
+        <div class="msettings-section">Notifications</div>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">Browser notifications</div>
+            <div class="msettings-sub">Get notified when new mail arrives.</div>
+          </div>
+          <button class="msettings-btn" id="msNotifyBtn">Enable</button>
+        </div>
 
-    <div class="modal-overlay" id="mailRuleModal"><div class="modal-box mail-rule-modal-box" role="dialog" aria-modal="true" aria-labelledby="mailRuleModalTitle"><div class="modal-title" id="mailRuleModalTitle">New mailbox rule</div><div class="modal-sub">Rules apply to incoming messages while Mail is open. Archive, Spam and Trash actions are stored on this browser.</div><div class="mail-rule-form-grid"><label for="mailRuleName">Rule name</label><input id="mailRuleName" type="text" maxlength="80" placeholder="Project updates"/><label for="mailRuleFrom">From contains</label><input id="mailRuleFrom" type="text" placeholder="updates@example.com"/><label for="mailRuleTo">To contains</label><input id="mailRuleTo" type="text" placeholder="team@example.com"/><label for="mailRuleSubject">Subject contains</label><input id="mailRuleSubject" type="text" placeholder="Weekly report"/><label for="mailRuleContains">Message contains</label><input id="mailRuleContains" type="text" placeholder="A phrase in the message"/><div class="mail-rule-checks"><label class="mail-rule-check"><input id="mailRuleHasAttachment" type="checkbox"/><span>Has an attachment</span></label><label class="mail-rule-check"><input id="mailRuleMarkRead" type="checkbox"/><span>Mark as read</span></label><label class="mail-rule-check"><input id="mailRuleStar" type="checkbox"/><span>Star message</span></label></div><label for="mailRuleDisposition">Then</label><select id="mailRuleDisposition"><option value="none">Keep in Inbox</option><option value="archive">Archive on this browser</option><option value="spam">Move to Spam on this browser</option><option value="trash">Move to Trash on this browser</option></select><label class="mail-rule-check mail-rule-enabled"><input id="mailRuleEnabled" type="checkbox" checked/><span>Enable this rule</span></label></div><div class="mail-rule-form-status" id="mailRuleStatus" role="status" aria-live="polite"></div><div class="modal-actions"><button class="modal-cancel" id="mailRuleCancel" type="button">Cancel</button><button class="modal-confirm danger" id="mailRuleDelete" type="button" hidden>Delete</button><button class="modal-confirm" id="mailRuleSave" type="button">Save rule</button></div></div></div>
+        <div class="msettings-section">About</div>
+        <div class="msettings-row">
+          <div class="msettings-info">
+            <div class="msettings-label">360Mail v4.1</div>
+            <div class="msettings-sub">Private encrypted email — no ads, no tracking. <a href="/privacypolicy" style="color:var(--a)">Privacy Policy</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-    <div class="mail-snooze-menu" id="mailSnoozeMenu" role="dialog" aria-modal="true" aria-labelledby="mailSnoozeTitle"><div class="mail-dialog"><h3 id="mailSnoozeTitle">Snooze conversation</h3><p>Hide this conversation from the inbox until the time you choose.</p><select id="mailSnoozePreset" aria-label="Snooze duration"><option value="later">Later today</option><option value="tomorrow">Tomorrow morning</option><option value="weekend">This weekend</option><option value="nextweek">Next week</option><option value="custom">Choose a date and time</option></select><input id="mailSnoozeCustom" type="datetime-local" style="display:none;" aria-label="Custom snooze date and time"/><div class="mail-dialog-actions"><button id="mailSnoozeCancel" type="button">Cancel</button><button class="primary" id="mailSnoozeSave" type="button">Snooze</button></div></div></div>
+<!-- ── COMPOSE ─────────────────────────────────────────────── -->
+<div class="compose-modal" id="composeModal">
+  <div class="compose-box">
+    <div class="compose-header">
+      <span class="compose-title"><span data-octicon="pencil"></span> New Message</span>
+      <button class="compose-close" id="composeClose"><span data-octicon="x-circle"></span></button>
+    </div>
+    <div class="compose-fields">
+      <div class="compose-field">
+        <label>To</label>
+        <input id="cTo" placeholder="recipient@example.com" type="email" autocomplete="off"/>
+      </div>
+      <div class="compose-field">
+        <label>Subject</label>
+        <input id="cSubject" placeholder="Subject" type="text"/>
+      </div>
+    </div>
+    <div id="cE2eeIndicator" class="compose-e2ee"></div>
+    <div class="compose-toolbar">
+      <button class="fmt-btn" data-cmd="bold" title="Bold"><b>B</b></button>
+      <button class="fmt-btn" data-cmd="italic" title="Italic"><i>I</i></button>
+      <button class="fmt-btn" data-cmd="underline" title="Underline"><u>U</u></button>
+      <button class="fmt-btn" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+      <span class="fmt-sep"></span>
+      <select class="fmt-select" id="cFontSize" title="Font size">
+        <option value="2">Small</option>
+        <option value="3" selected>Normal</option>
+        <option value="5">Large</option>
+        <option value="7">Huge</option>
+      </select>
+      <span class="fmt-sep"></span>
+      <button class="fmt-btn" data-cmd="insertUnorderedList" title="Bullet list">≡</button>
+      <button class="fmt-btn" data-cmd="insertOrderedList" title="Numbered list">①</button>
+      <button class="fmt-btn" data-cmd="createLink" title="Insert link"><span data-octicon="link"></span></button>
+      <button class="fmt-btn fmt-btn-html" id="cHtmlToggle" title="Edit raw HTML">&lt;/&gt;</button>
+    </div>
+    <div class="compose-body-wrap">
+      <div class="compose-editor" contenteditable="true" data-placeholder="Write your message…" id="cEditor"></div>
+      <textarea class="compose-html-source" id="cHtmlSource" placeholder="<p>Raw HTML…</p>" spellcheck="false"></textarea>
+    </div>
+    <div class="compose-attach-row">
+      <button class="c-attach-btn" id="cAttachBtn"><span data-octicon="attach"></span> Attach</button>
+      <input id="cAttachInput" multiple style="display:none;" type="file"/>
+      <div id="cAttachList" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    </div>
+    <div class="compose-options">
+      <div class="compose-opt-row">
+        <div class="compose-opt-text">
+          <div class="compose-opt-label">Email expiration</div>
+          <div class="compose-opt-sub">Auto-delete after a set date</div>
+          <div class="compose-opt-input" id="cExpireInputWrap">
+            <input id="cExpireAt" type="datetime-local"/>
+          </div>
+        </div>
+        <label class="opt-switch"><input id="cExpireToggle" type="checkbox"/><span class="slider"></span></label>
+      </div>
+      <div class="compose-opt-row">
+        <div class="compose-opt-text">
+          <div class="compose-opt-label">Self-destruct after reading</div>
+          <div class="compose-opt-sub">Deleted from recipient inbox once opened</div>
+        </div>
+        <label class="opt-switch"><input id="cSelfDestructToggle" type="checkbox"/><span class="slider"></span></label>
+      </div>
+      <div class="compose-opt-row" id="cScheduleRow" style="display:none;border-bottom:none;">
+        <div class="compose-opt-text">
+          <div class="compose-opt-input show">
+            <input id="cScheduleAt" type="datetime-local"/>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="compose-footer">
+      <button class="compose-send-btn" id="cSendBtn">
+        <span data-octicon="paper-airplane"></span> Send
+      </button>
+      <button class="compose-schedule-btn" id="cScheduleBtn">
+        <span data-octicon="hourglass"></span> Schedule
+      </button>
+      <span class="compose-status" id="cStatus"></span>
+    </div>
+  </div>
+</div>
 
-    <div class="mail-keyboard-help" id="mailKeyboardHelp" role="dialog" aria-modal="true" aria-labelledby="mailKeyboardTitle"><div class="mail-dialog"><h3 id="mailKeyboardTitle">Keyboard shortcuts</h3><p><strong>C</strong> Compose · <strong>/</strong> Search · <strong>J / K</strong> Next / previous · <strong>E</strong> Archive · <strong>#</strong> Trash · <strong>S</strong> Star · <strong>U</strong> Unread · <strong>Esc</strong> Close</p><div class="mail-dialog-actions"><button id="mailKeyboardClose" class="primary" type="button">Close</button></div></div></div>
+<!-- ── DELETE CONFIRM ──────────────────────────────────────── -->
+<div class="modal-overlay" id="confirmOverlay">
+  <div class="modal-box" style="text-align:center;">
+    <div class="modal-title">Delete message?</div>
+    <div class="modal-sub">This will permanently remove the message.</div>
+    <div class="modal-actions" style="justify-content:center;">
+      <button class="modal-cancel" id="confirmCancel">Cancel</button>
+      <button class="modal-confirm danger" id="confirmDelete">Delete</button>
+    </div>
+  </div>
+</div>
 
-    <div class="modal-overlay" id="domainModal"><div class="modal-box"><div class="modal-title">Add custom domain</div><div class="modal-sub">Use your domain for your 360 Mail address.</div><div class="cat-form-row"><label for="domainInput">Domain</label><input id="domainInput" placeholder="yourdomain.com" type="text" autocomplete="off" spellcheck="false"/></div><div id="domainVerifySteps" style="display:none;"><div class="domain-step-title">Add these DNS records to your domain:</div><div class="domain-dns-table" id="domainDnsTable"></div><div class="domain-verify-note">DNS changes can take up to 48 hours to propagate.</div></div><div class="modal-actions"><button class="modal-cancel" id="domainModalCancel" type="button">Cancel</button><button class="modal-confirm" id="domainModalNext" type="button">Get DNS records</button></div><div class="modal-status" id="domainStatus" role="status" aria-live="polite"></div></div></div>
+<!-- ── NEW CATEGORY ────────────────────────────────────────── -->
+<div class="modal-overlay" id="catModal">
+  <div class="modal-box">
+    <div class="modal-title">New Category</div>
+    <div class="cat-form-row"><label>Name</label><input id="catName" placeholder="e.g. GitHub, Work" type="text"/></div>
+    <div class="cat-form-row"><label>Color</label><input id="catColor" type="color" value="#6366f1"/></div>
+    <div style="font-size:12px;color:var(--mut);margin-bottom:6px;">Sender rules — messages from these addresses go here:</div>
+    <div class="rule-list" id="ruleList"></div>
+    <div class="rule-add-row">
+      <input id="ruleInput" placeholder="sender@example.com" type="email"/>
+      <button id="ruleAddBtn">＋ Add</button>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="catModalCancel">Cancel</button>
+      <button class="modal-confirm" id="catModalSave">Create</button>
+    </div>
+  </div>
+</div>
 
-    <div class="mail-workspace-toast" id="mailWorkspaceToast" role="status" aria-live="polite"><span id="mailWorkspaceToastText"></span><button id="mailWorkspaceUndo" type="button" hidden>Undo</button></div>
+<!-- ── EDIT CATEGORY ───────────────────────────────────────── -->
+<div class="modal-overlay" id="catEditModal">
+  <div class="modal-box">
+    <div class="modal-title">Edit Category</div>
+    <div class="cat-form-row"><label>Name</label><input id="catEditName" type="text"/></div>
+    <div class="cat-form-row"><label>Color</label><input id="catEditColor" type="color"/></div>
+    <div style="font-size:12px;color:var(--mut);margin-bottom:6px;">Sender rules:</div>
+    <div class="rule-list" id="editRuleList"></div>
+    <div class="rule-add-row">
+      <input id="editRuleInput" placeholder="sender@example.com" type="email"/>
+      <button id="editRuleAddBtn">＋ Add</button>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="catEditCancel">Cancel</button>
+      <button class="modal-confirm danger" id="catEditDelete" style="margin-right:auto;">Delete</button>
+      <button class="modal-confirm" id="catEditSave">Save</button>
+    </div>
+  </div>
+</div>
 
-    <script src="/assets/js/octicons.js"></script>
-    <script src="/assets/js/main.js"></script>
-    <script src="/assets/js/auth.js"></script>
-    <script src="/assets/js/auth-fix.js"></script>
-    <script src="/assets/js/wide.js"></script>
-    <script src="/assets/js/gallium.js"></script>
-    <script src="/assets/js/cookie.js"></script>
-    <script src="/assets/js/cursor.js"></script>
-    <script src="/assets/js/mail-theme.js?v=1"></script>
-    <script src="/assets/js/mail-threads.js?v=1"></script>
-    <script src="/assets/js/mail.js?v=20261220-3"></script>
-    <script src="/assets/js/mail-drafts.js?v=1"></script>
-    <script src="/assets/js/mail-workspace.js?v=8"></script>
-    <script src="/assets/js/mail-local-compose.js?v=2"></script>
-    <script src="/assets/js/mobile-nav.js"></script>
+<!-- ── CUSTOM DOMAIN MODAL ─────────────────────────────────── -->
+<div class="modal-overlay" id="domainModal">
+  <div class="modal-box">
+    <div class="modal-title">Add Custom Domain</div>
+    <div class="modal-sub">Use your own domain for free — <strong>you@yourdomain.com</strong></div>
+    <div class="cat-form-row">
+      <label>Domain</label>
+      <input id="domainInput" placeholder="yourdomain.com" type="text" autocomplete="off" spellcheck="false"/>
+    </div>
+    <div id="domainVerifySteps" style="display:none;">
+      <div class="domain-step-title">Add these DNS records to your domain:</div>
+      <div class="domain-dns-table" id="domainDnsTable"></div>
+      <div class="domain-verify-note">DNS changes can take up to 48 hours to propagate.</div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="domainModalCancel">Cancel</button>
+      <button class="modal-confirm" id="domainModalNext">Next: Get DNS records</button>
+    </div>
+    <div class="modal-status" id="domainStatus"></div>
+  </div>
+</div>
+
+<script src="/assets/js/octicons.js"></script>
+<script src="/assets/js/main.js"></script>
+<script src="/assets/js/auth-fix.js"></script>
+<script src="/assets/js/wide.js"></script>
+<script src="/assets/js/gallium.js"></script>
+<script src="/assets/js/cookie.js"></script>
+<script src="/assets/js/cursor.js"></script>
+<script src="/assets/js/mail.js"></script>
 </body>
 </html>
