@@ -22,7 +22,7 @@
 <link href="/assets/css/main.css" rel="stylesheet"/>
 <link href="/assets/css/wide.css" rel="stylesheet"/>
 <link href="/assets/css/gallium.css" rel="stylesheet"/>
-<link href="/assets/css/home.css?v=20261207-woven-theme" rel="stylesheet"/>
+<link href="/assets/css/home.css?v=20261207-balloons-js-v5" rel="stylesheet"/>
 <link href="/assets/css/responsive.css" rel="stylesheet"/>
 <link href="/assets/css/cursor.css" rel="stylesheet"/>
 <!-- Supabase -->
@@ -70,19 +70,272 @@
     #search-input::placeholder { color: var(--mut); }
     body.dark #search-input::placeholder { color: var(--mutd); }
 
-    /* Bob canvas — floats above the right edge of the search bar */
+    /* Live recommended searches */
+    #suggestions-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      z-index: 200;
+      display: none;
+      max-height: min(420px, calc(100vh - 120px));
+      overflow-y: auto;
+      border: 1px solid var(--glass-border, var(--br));
+      border-radius: 18px;
+      background: var(--glass-light-high, rgba(255,255,255,.96));
+      backdrop-filter: var(--glass-blur, blur(16px));
+      -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+      box-shadow: var(--glass-shadow, 0 12px 32px rgba(0,0,0,.14));
+      animation: suggFadeIn .16s cubic-bezier(.22,.68,0,1.2);
+    }
+    body.dark #suggestions-dropdown {
+      background: var(--glass-dark-high, rgba(15,23,42,.96));
+      border-color: var(--glass-border-dk, rgba(255,255,255,.14));
+    }
+    #suggestions-dropdown.visible { display: block; }
+    @keyframes suggFadeIn {
+      from { opacity: 0; transform: translateY(-8px) scale(.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .suggestion-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 16px;
+      border: 0;
+      border-bottom: 1px solid rgba(148,163,184,.14);
+      background: transparent;
+      color: var(--txt);
+      text-align: left;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+      transform: none !important;
+      box-shadow: none !important;
+      transition: background .12s;
+    }
+    body.dark .suggestion-item {
+      color: var(--txtd);
+      border-bottom-color: rgba(255,255,255,.06);
+    }
+    .suggestion-item:last-child { border-bottom: 0; }
+    .suggestion-item:hover,
+    .suggestion-item.active { background: rgba(59,130,246,.10); }
+    body.dark .suggestion-item:hover,
+    body.dark .suggestion-item.active { background: rgba(59,130,246,.15); }
+    .suggestion-entity {
+      min-height: 58px;
+      gap: 10px;
+      padding: 8px 12px;
+    }
+    .suggestion-entity-image {
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      object-fit: cover;
+      border-radius: 7px;
+      background: rgba(148,163,184,.16);
+    }
+    .suggestion-entity-copy {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+      gap: 3px;
+    }
+    .suggestion-entity-title {
+      font-size: 14px;
+      line-height: 1.25;
+      font-weight: 600;
+    }
+    .suggestion-entity-description {
+      color: var(--mut);
+      font-size: 12px;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    body.dark .suggestion-entity-description { color: var(--mutd); }
+    .suggestion-entity .suggestion-arrow { display: none; }
+    .suggestion-icon {
+      display: flex;
+      flex-shrink: 0;
+      color: var(--mut);
+    }
+    body.dark .suggestion-icon { color: var(--mutd); }
+    .suggestion-text { flex: 1; min-width: 0; }
+    .suggestion-text em {
+      color: var(--a);
+      font-style: normal;
+      font-weight: 700;
+    }
+    .suggestion-arrow {
+      flex-shrink: 0;
+      color: var(--mut);
+      opacity: 0;
+      transition: opacity .12s;
+    }
+    .suggestion-item:hover .suggestion-arrow,
+    .suggestion-item.active .suggestion-arrow { opacity: 1; }
+
+    /* Bob stays inside the search bar without changing its height. */
     #bob-canvas-wrap {
       display: none;
       align-items: center;
       justify-content: center;
       width: 36px;
-      flex-shrink: 0;
+      height: 36px;
+      flex: 0 0 36px;
       position: relative;
+      color: var(--txt);
     }
+    body.dark #bob-canvas-wrap { color: var(--txtd); }
     #bob-canvas-wrap.visible { display: flex; }
-    #bob-canvas { display: block; }
+    #bobTrack:focus-visible {
+      outline: 2px solid var(--a);
+      outline-offset: 4px;
+      border-radius: 999px;
+    }
+    #bob {
+      display: block;
+      width: 32px;
+      height: 32px;
+      overflow: visible;
+    }
+    #bob .bob-line {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    #bob .bob-head {
+      transform-box: view-box;
+      transform-origin: 18px 8px;
+    }
+    #bob .bob-arm {
+      transform-box: view-box;
+      transform-origin: 18px 15px;
+    }
+    #bob .bob-leg {
+      transform-box: view-box;
+      transform-origin: 18px 23px;
+    }
+    #bob .bob-eyes {
+      transform-box: view-box;
+      transform-origin: 18px 8px;
+      animation: bob-blink 5.2s ease-in-out infinite;
+    }
+    #bob.is-enabled .bob-character {
+      transform-box: view-box;
+      transform-origin: 18px 23px;
+      animation: bob-idle 2.8s ease-in-out infinite;
+    }
+    #bob.is-enabled .bob-arm-left { animation: bob-rest-left 2.8s ease-in-out infinite; }
+    #bob.is-enabled .bob-arm-right { animation: bob-rest-right 2.8s ease-in-out infinite; }
+    #bob.is-typing .bob-character { animation: bob-type-body .24s ease-in-out infinite alternate; }
+    #bob.is-typing .bob-head { animation: bob-type-head .32s ease-in-out infinite alternate; }
+    #bob.is-typing .bob-arm-left { animation: bob-type-left .19s ease-in-out infinite alternate; }
+    #bob.is-typing .bob-arm-right { animation: bob-type-right .19s ease-in-out infinite alternate; }
+    #bob.is-typing .bob-leg-left { animation: bob-type-leg-left .3s ease-in-out infinite alternate; }
+    #bob.is-typing .bob-leg-right { animation: bob-type-leg-right .3s ease-in-out infinite alternate; }
+    #bob.is-deleting .bob-character { animation: bob-delete-body .3s ease-in-out infinite alternate; }
+    #bob.is-deleting .bob-head { animation: bob-delete-head .3s ease-in-out infinite alternate; }
+    #bob.is-deleting .bob-arm-left { animation: bob-delete-left .28s ease-in-out infinite alternate; }
+    #bob.is-deleting .bob-arm-right { animation: bob-delete-right .28s ease-in-out infinite alternate; }
+    #bob.is-submitting .bob-character { animation: bob-submit .48s cubic-bezier(.2,.75,.25,1) both; }
+    #bob.is-submitting .bob-arm-left { animation: bob-submit-left .48s ease-out both; }
+    #bob.is-submitting .bob-arm-right { animation: bob-submit-right .48s ease-out both; }
+    #bob.is-focused .bob-head { animation: bob-look 0.32s ease-out both; }
+    #bob.is-paused * { animation-play-state: paused !important; }
+    @keyframes bob-idle {
+      0%,100% { transform: translateY(0) rotate(0); }
+      50% { transform: translateY(-1.4px) rotate(-1deg); }
+    }
+    @keyframes bob-blink {
+      0%,91%,94%,100% { transform: scaleY(1); }
+      92.5% { transform: scaleY(.12); }
+    }
+    @keyframes bob-rest-left {
+      0%,100% { transform: rotate(-3deg); }
+      50% { transform: rotate(4deg); }
+    }
+    @keyframes bob-rest-right {
+      0%,100% { transform: rotate(3deg); }
+      50% { transform: rotate(-4deg); }
+    }
+    @keyframes bob-type-body {
+      from { transform: translateY(0) rotate(-2deg); }
+      to { transform: translateY(-1px) rotate(2deg); }
+    }
+    @keyframes bob-type-head {
+      from { transform: rotate(-3deg); }
+      to { transform: rotate(3deg); }
+    }
+    @keyframes bob-type-left {
+      from { transform: rotate(-34deg); }
+      to { transform: rotate(16deg); }
+    }
+    @keyframes bob-type-right {
+      from { transform: rotate(34deg); }
+      to { transform: rotate(-16deg); }
+    }
+    @keyframes bob-type-leg-left {
+      from { transform: rotate(-8deg); }
+      to { transform: rotate(8deg); }
+    }
+    @keyframes bob-type-leg-right {
+      from { transform: rotate(8deg); }
+      to { transform: rotate(-8deg); }
+    }
+    @keyframes bob-delete-body {
+      from { transform: translateX(-1px) rotate(-3deg); }
+      to { transform: translateX(1px) rotate(3deg); }
+    }
+    @keyframes bob-delete-head {
+      from { transform: rotate(5deg); }
+      to { transform: rotate(-5deg); }
+    }
+    @keyframes bob-delete-left {
+      from { transform: rotate(22deg); }
+      to { transform: rotate(-18deg); }
+    }
+    @keyframes bob-delete-right {
+      from { transform: rotate(-22deg); }
+      to { transform: rotate(18deg); }
+    }
+    @keyframes bob-submit {
+      0% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-5px) scale(1.04); }
+      68% { transform: translateY(0) scale(.98); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    @keyframes bob-submit-left {
+      0%,100% { transform: rotate(0); }
+      35%,68% { transform: rotate(-38deg); }
+    }
+    @keyframes bob-submit-right {
+      0%,100% { transform: rotate(0); }
+      35%,68% { transform: rotate(38deg); }
+    }
+    @keyframes bob-look {
+      from { transform: rotate(0); }
+      to { transform: rotate(9deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #bob *, #bob::before, #bob::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
 
 
+    .aura-lens-btn { flex-shrink:0; display:inline-flex; width:30px; height:30px; border-radius:50%; align-items:center; justify-content:center; color:var(--mut); margin-right:4px; text-decoration:none; transition:background .18s,color .18s; }
+    .aura-lens-btn:hover { background:rgba(0,0,0,.10); color:var(--txt); }
+    body.dark .aura-lens-btn:hover { background:rgba(255,255,255,.12); color:var(--txtd); }
+    .aura-lens-btn:focus-visible { outline:2px solid var(--a); outline-offset:2px; }
     #voice-search-btn {
       flex-shrink: 0;
       width: 30px; height: 30px;
@@ -134,20 +387,22 @@
 
     .bob-toggle-row {
       display: flex; align-items: center;
-      justify-content: space-between;
+      justify-content: space-between; gap: 14px;
       cursor: pointer; user-select: none;
     }
-    .bob-toggle-label { font-size: 13px; font-weight: 600; color: var(--txt); }
+    .bob-toggle-row > div:first-child { min-width: 0; flex: 1; }
+    .bob-toggle-label { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--txt); }
     body.dark .bob-toggle-label { color: var(--txtd); }
-    .bob-toggle-sub { font-size: 11px; color: var(--mut); margin-top: 1px; }
+    .bob-toggle-sub { display: block; font-size: 11px; line-height: 1.45; color: var(--mut); margin-top: 3px; }
     body.dark .bob-toggle-sub { color: var(--mutd); }
 
     .bob-track {
-      width: 38px; height: 22px;
+      width: 38px; height: 22px; flex: 0 0 38px;
+      padding: 0;
       background: rgba(148,163,184,.3);
       border-radius: 999px; position: relative;
       cursor: pointer; transition: background .25s;
-      flex-shrink: 0; border: none;
+      border: none;
     }
     .bob-track::before {
       content: "";
@@ -160,6 +415,15 @@
     }
     .bob-track.on { background: var(--a); }
     .bob-track.on::before { transform: translateX(16px); }
+
+    /* Logo hover from the original 360 homepage */
+    .logo-main {
+      transition: transform 0.3s ease;
+      cursor: pointer;
+    }
+    .logo-main:hover {
+      transform: scale(1.08) rotate(2deg);
+    }
   </style>
 <meta content="360 is a fast, privacy-minded search and web tools platform with search, AI, maps, news, mail, music, games, productivity apps and more in one place." name="description"/><meta content="index, follow" name="robots"/><meta content="website" property="og:type"/><meta content="360 Search — Search, Chat, Maps, News, Mail &amp; More" property="og:title"/><meta content="360 is a fast, privacy-minded search and web tools platform with search, AI, maps, news, mail, music, games, productivity apps and more in one place." property="og:description"/><meta content="https://360-search.com/index.html" property="og:url"/><meta content="360" property="og:site_name"/><meta content="summary" name="twitter:card"/><meta content="360 Search — Search, Chat, Maps, News, Mail &amp; More" name="twitter:title"/><meta content="360 is a fast, privacy-minded search and web tools platform with search, AI, maps, news, mail, music, games, productivity apps and more in one place." name="twitter:description"/><link href="https://360-search.com/index.html" rel="canonical"/><script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"360","url":"https://360-search.com/","logo":"https://360-search.com/android-chrome-512x512.png"}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"360","url":"https://360-search.com/","potentialAction":{"@type":"SearchAction","target":"https://360-search.com/search.html?q={search_term_string}","query-input":"required name=search_term_string"}}</script><link rel="stylesheet" href="/assets/css/mobile-nav.css">
 </head>
@@ -254,7 +518,7 @@
 <div class="bob-toggle-label">Enable Bob</div>
 <div class="bob-toggle-sub">Stick figure reacts as you type in the search bar</div>
 </div>
-<div class="bob-track" id="bobTrack"></div>
+<div aria-label="Enable Bob" aria-checked="false" class="bob-track" id="bobTrack" role="switch" tabindex="0"></div>
 </div>
 </div>
 <h3 style="margin-top:25px;">Legal</h3>
@@ -307,37 +571,47 @@
 <div class="home-inner">
 <br/><br/>
 <div class="clock-pill" id="clock">--:--</div>
-<div class="logo-stage logo-stage--winter">
-    <svg class="winter-sprig winter-sprig--left" viewBox="0 0 68 42" aria-hidden="true">
-        <path d="M4 36C20 22 37 14 64 6" fill="none" stroke="#315d40" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M12 30 7 19M18 26 15 13M25 22 25 9M32 18 36 6M39 15 48 5M47 11 60 4M20 25 10 30M30 19 23 33M42 13 41 27M52 9 55 20" fill="none" stroke="#477b52" stroke-width="2" stroke-linecap="round"/>
-        <circle cx="17" cy="31" r="2.4" fill="#a82f3f"/>
-        <circle cx="45" cy="27" r="2.2" fill="#a82f3f"/>
-        <circle cx="55" cy="13" r="2" fill="#bd4650"/>
-    </svg>
-    <svg class="winter-sprig winter-sprig--right" viewBox="0 0 68 42" aria-hidden="true">
-        <path d="M4 36C20 22 37 14 64 6" fill="none" stroke="#315d40" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M12 30 7 19M18 26 15 13M25 22 25 9M32 18 36 6M39 15 48 5M47 11 60 4M20 25 10 30M30 19 23 33M42 13 41 27M52 9 55 20" fill="none" stroke="#477b52" stroke-width="2" stroke-linecap="round"/>
-        <circle cx="17" cy="31" r="2.4" fill="#a82f3f"/>
-        <circle cx="45" cy="27" r="2.2" fill="#a82f3f"/>
-        <circle cx="55" cy="13" r="2" fill="#bd4650"/>
-    </svg>
-    <span class="winter-lights" aria-hidden="true"></span>
-    <span class="winter-snowflake winter-snowflake--left" aria-hidden="true"></span>
-    <span class="winter-snowflake winter-snowflake--right" aria-hidden="true"></span>
-    <div class="logo-main logo-main--winter"><span>360</span></div>
+<div class="logo-stage logo-stage--celebration">
+    <div class="logo-party-decor" aria-hidden="true">
+        <span class="party-confetti party-confetti--one"></span>
+        <span class="party-confetti party-confetti--two"></span>
+        <span class="party-confetti party-confetti--three"></span>
+        <span class="party-confetti party-confetti--four"></span>
+        <span class="party-confetti party-confetti--five"></span>
+    </div>
+    <div class="logo-main" role="button" tabindex="0" aria-label="Celebrate 360"><span>360</span></div>
 </div>
 <div class="weather-chip" id="weatherChip">--°C</div>
 <!-- Search bar with Bob canvas slot -->
 <div class="search-shell">
 <form action="search" id="search-form" method="GET" role="search">
-<input autocapitalize="off" autocomplete="off" autocorrect="off" id="search-input" name="q" placeholder="Search with 360..." spellcheck="false" type="text"/>
-<button aria-label="Search by voice" id="voice-search-btn" style="display:none;" title="Search by voice" type="button">
+<input autocapitalize="off" autocomplete="off" autocorrect="off" id="search-input" name="q" placeholder="Search with 360..." spellcheck="false" type="text" aria-autocomplete="list" aria-controls="suggestions-dropdown" aria-expanded="false"/>
+<div aria-label="Recommended searches" id="suggestions-dropdown" role="listbox"></div>
+<a aria-label="Search with your camera (AURA)" class="aura-lens-btn" href="/aura" title="Search with your camera"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg></a>
+<button aria-label="Search by voice" id="voice-search-btn" style="display:none;" title="Search by voice" type="button" data-useanimations="microphone" data-useanimations-interaction="click-replay" data-useanimations-reset="true">
 <svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="16"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v1a7 7 0 0 1-14 0v-1"></path><line x1="12" x2="12" y1="18" y2="22"></line><line x1="8" x2="16" y1="22" y2="22"></line></svg>
 </button>
 <!-- Bob sits here, between input and button -->
 <div id="bob-canvas-wrap">
-<canvas height="32" id="bob-canvas" width="32"></canvas>
+<svg aria-hidden="true" focusable="false" id="bob" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+<g class="bob-character">
+  <g class="bob-line">
+    <path class="bob-leg bob-leg-left" d="M18 23 L13 31"/>
+    <path class="bob-leg bob-leg-right" d="M18 23 L23 31"/>
+    <path d="M18 12.8 C17.6 16.4 18.2 19.5 18 23"/>
+    <path class="bob-arm bob-arm-left" d="M18 15 L11 20"/>
+    <path class="bob-arm bob-arm-right" d="M18 15 L25 20"/>
+  </g>
+  <g class="bob-head">
+    <circle class="bob-line" cx="18" cy="8" r="4.8"/>
+    <g class="bob-eyes">
+      <circle cx="16.3" cy="7.6" r=".55" fill="currentColor"/>
+      <circle cx="19.7" cy="7.6" r=".55" fill="currentColor"/>
+    </g>
+    <path class="bob-line" d="M16.5 10 Q18 11.2 19.5 10" stroke-width="1.25"/>
+  </g>
+</g>
+</svg>
 </div>
 <button id="search-btn" type="submit">Search</button>
 </form>
@@ -353,6 +627,223 @@
 <script src="/assets/js/home.js"></script>
 <script src="/assets/js/cookie.js"></script>
 <script src="/assets/js/cursor.js"></script>
+<!-- ── RECOMMENDED SEARCHES ── -->
+<script>
+(function setupSearchSuggestions(){
+  const form = document.getElementById('search-form');
+  const input = document.getElementById('search-input');
+  const dropdown = document.getElementById('suggestions-dropdown');
+  if (!form || !input || !dropdown) return;
+
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXJhYmFzZSIsInJlZiI6Indpc3dmcGZzamlvd3RyZHlxcHh5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzMzg4OTcsImV4cCI6MjA4MzkxNDg5N30.z_4FtM2c8UwgrRlafPYjolQuod4IoHQats95XHio1zM";
+  const requestHeaders = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+  };
+
+  let suggestTimeout = null;
+  let requestController = null;
+  let requestNumber = 0;
+  let inputFocused = false;
+  let suggestions = [];
+  let activeIndex = -1;
+  let originalQuery = '';
+
+  const searchIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>';
+  const arrowIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>';
+
+  function hideSuggestions(){
+    dropdown.classList.remove('visible');
+    dropdown.replaceChildren();
+    input.setAttribute('aria-expanded', 'false');
+    activeIndex = -1;
+  }
+
+  function renderSuggestions(items, query, entities = []){
+    const confirmed = (Array.isArray(entities) ? entities : [])
+      .filter(entity => entity?.title && entity?.description && /^https:\/\/upload\.wikimedia\.org\//i.test(entity.thumbnail || ''));
+    if (!inputFocused || (!items.length && !confirmed.length)) {
+      hideSuggestions();
+      return;
+    }
+
+    suggestions = [
+      ...confirmed.map(entity => entity.title),
+      ...items
+    ];
+    activeIndex = -1;
+    const fragment = document.createDocumentFragment();
+    const needle = query.toLowerCase();
+
+    confirmed.forEach(entity => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'suggestion-item suggestion-entity';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
+
+      const image = document.createElement('img');
+      image.className = 'suggestion-entity-image';
+      image.src = entity.thumbnail;
+      image.alt = '';
+      image.loading = 'eager';
+      image.referrerPolicy = 'no-referrer';
+      image.addEventListener('error', () => { image.style.visibility = 'hidden'; });
+
+      const copy = document.createElement('span');
+      copy.className = 'suggestion-entity-copy';
+
+      const title = document.createElement('span');
+      title.className = 'suggestion-entity-title';
+      title.textContent = entity.title;
+
+      const description = document.createElement('span');
+      description.className = 'suggestion-entity-description';
+      description.textContent = [entity.alias, entity.description]
+        .filter(value => value && value.toLowerCase() !== entity.title.toLowerCase())
+        .join(' — ');
+
+      copy.append(title, description);
+      item.append(image, copy);
+      item.addEventListener('mousedown', event => {
+        event.preventDefault();
+        input.value = entity.title;
+        hideSuggestions();
+        if (form.requestSubmit) form.requestSubmit();
+        else form.submit();
+      });
+      fragment.appendChild(item);
+    });
+
+    items.forEach(value => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'suggestion-item';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
+
+      const icon = document.createElement('span');
+      icon.className = 'suggestion-icon';
+      icon.innerHTML = searchIcon;
+
+      const label = document.createElement('span');
+      label.className = 'suggestion-text';
+
+      const lower = value.toLowerCase();
+      if (lower.startsWith(needle)) {
+        const prefix = document.createElement('em');
+        prefix.textContent = value.slice(0, query.length);
+        label.append(prefix, document.createTextNode(value.slice(query.length)));
+      } else {
+        label.textContent = value;
+      }
+
+      const arrow = document.createElement('span');
+      arrow.className = 'suggestion-arrow';
+      arrow.innerHTML = arrowIcon;
+
+      item.append(icon, label, arrow);
+      item.addEventListener('mousedown', event => {
+        event.preventDefault();
+        input.value = value;
+        hideSuggestions();
+        if (form.requestSubmit) form.requestSubmit();
+        else form.submit();
+      });
+      fragment.appendChild(item);
+    });
+
+    dropdown.replaceChildren(fragment);
+    dropdown.classList.add('visible');
+    input.setAttribute('aria-expanded', 'true');
+  }
+
+  async function fetchSuggestions(query){
+    if (!query.trim() || navigator.doNotTrack === '1') return;
+    const token = ++requestNumber;
+    requestController?.abort();
+    requestController = new AbortController();
+
+    try {
+      const response = await fetch(
+        `https://wiswfpfsjiowtrdyqpxy.supabase.co/functions/v1/autocomplete?q=${encodeURIComponent(query)}`,
+        { headers: requestHeaders, signal: requestController.signal }
+      );
+      if (!response.ok) throw new Error(`Autocomplete returned ${response.status}`);
+      const data = await response.json();
+      if (token !== requestNumber || !inputFocused || input.value.trim() !== query) return;
+
+      const items = (data?.suggestions || [])
+        .map(item => String(item?.text || item || '').trim())
+        .filter(Boolean)
+        .slice(0, 8);
+      renderSuggestions(items, query, data?.entities || []);
+    } catch (error) {
+      if (error.name !== 'AbortError') hideSuggestions();
+    }
+  }
+
+  input.addEventListener('input', () => {
+    const query = input.value.trim();
+    originalQuery = input.value;
+    clearTimeout(suggestTimeout);
+    requestController?.abort();
+
+    if (!query) {
+      hideSuggestions();
+      return;
+    }
+
+    suggestTimeout = setTimeout(() => fetchSuggestions(query), 150);
+  });
+
+  input.addEventListener('focus', () => {
+    inputFocused = true;
+    const query = input.value.trim();
+    if (query) {
+      clearTimeout(suggestTimeout);
+      suggestTimeout = setTimeout(() => fetchSuggestions(query), 0);
+    }
+  });
+
+  input.addEventListener('blur', () => {
+    inputFocused = false;
+    setTimeout(() => {
+      if (!inputFocused) hideSuggestions();
+    }, 180);
+  });
+
+  input.addEventListener('keydown', event => {
+    const items = dropdown.querySelectorAll('.suggestion-item');
+    if (!dropdown.classList.contains('visible') || !items.length) {
+      if (event.key === 'Escape') hideSuggestions();
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      activeIndex = event.key === 'ArrowDown'
+        ? Math.min(activeIndex + 1, items.length - 1)
+        : Math.max(activeIndex - 1, -1);
+
+      items.forEach((item, index) => {
+        const active = index === activeIndex;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-selected', String(active));
+      });
+      input.value = activeIndex >= 0 ? suggestions[activeIndex] : originalQuery;
+    } else if (event.key === 'Escape') {
+      hideSuggestions();
+    }
+  });
+
+  document.addEventListener('click', event => {
+    if (!form.contains(event.target)) hideSuggestions();
+  });
+
+  form.addEventListener('submit', hideSuggestions);
+})();
+</script>
 <!-- ── VOICE SEARCH SCRIPT ── -->
 <script>
   (function setupVoiceSearch() {
@@ -392,142 +883,116 @@
   </script>
 <!-- ── BOB SCRIPT ── -->
 <script>
-  (function() {
+(function(){
     const STORAGE_KEY = "360_bob_on";
-    const bobTrack    = document.getElementById("bobTrack");
+    const bob = document.getElementById("bob");
+    const bobTrack = document.getElementById("bobTrack");
     const bobToggleRow = document.getElementById("bobToggleRow");
-    const bobCanvasWrap = document.getElementById("bob-canvas-wrap");
-    const bobCanvas   = document.getElementById("bob-canvas");
+    const bobWrap = document.getElementById("bob-canvas-wrap");
     const searchInput = document.getElementById("search-input");
+    const searchForm = document.getElementById("search-form");
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    let bobOn = localStorage.getItem(STORAGE_KEY) === "true";
-    let bobRAF = null;
-    let bobFrame = 0;
-    let bobEnergy = 0;
-    let typingVelocity = 0;
-    let lastTypeTime = 0;
-    let lastCharCount = 0;
+    if (!bob || !bobTrack || !bobToggleRow || !bobWrap || !searchInput) return;
 
-    // Sync toggle visual
-    function syncTrack() {
+    let bobOn = false;
+    let lastValue = searchInput.value;
+    let motionTimer = 0;
+    let submitPending = false;
+
+    try {
+      bobOn = localStorage.getItem(STORAGE_KEY) === "true";
+    } catch (_) {
+      bobOn = false;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, String(bobOn));
+      } catch (_) {}
+    }
+
+    function clearReaction() {
+      window.clearTimeout(motionTimer);
+      bob.classList.remove("is-typing", "is-deleting", "is-focused", "is-submitting");
+    }
+
+    function react(state, duration) {
+      if (!bobOn || motionQuery.matches) return;
+      clearReaction();
+      bob.classList.add("is-" + state);
+      if (duration > 0) {
+        motionTimer = window.setTimeout(() => {
+          bob.classList.remove("is-" + state);
+        }, duration);
+      }
+    }
+
+    function syncBob() {
       bobTrack.classList.toggle("on", bobOn);
-      if (bobOn) {
-        bobCanvasWrap.classList.add("visible");
-        startBob();
-      } else {
-        bobCanvasWrap.classList.remove("visible");
-        stopBob();
-      }
+      bobWrap.classList.toggle("visible", bobOn);
+      bob.classList.toggle("is-enabled", bobOn);
+      bobTrack.setAttribute("aria-checked", String(bobOn));
+      if (!bobOn) clearReaction();
     }
 
-    // Toggle on click
-    bobToggleRow.addEventListener("click", () => {
+    function toggleBob() {
       bobOn = !bobOn;
-      localStorage.setItem(STORAGE_KEY, bobOn);
-      syncTrack();
-    });
-
-    // React to search input
-    searchInput.addEventListener("input", () => {
-      if (!bobOn) return;
-      const now = Date.now();
-      const dt = now - lastTypeTime;
-      const chars = Math.abs(searchInput.value.length - lastCharCount);
-      typingVelocity = Math.min((chars / Math.max(dt, 50)) * 1000, 25);
-      lastTypeTime = now;
-      lastCharCount = searchInput.value.length;
-      bobEnergy = Math.min(bobEnergy + typingVelocity * 0.15, 10);
-    });
-
-    function stopBob() {
-      if (bobRAF) { cancelAnimationFrame(bobRAF); bobRAF = null; }
-      const ctx = bobCanvas.getContext("2d");
-      ctx.clearRect(0, 0, 32, 32);
+      saveState();
+      syncBob();
     }
 
-    function startBob() {
-      if (bobRAF) return; // already running
-      bobFrame = 0; bobEnergy = 0; typingVelocity = 0;
-
-      const ctx = bobCanvas.getContext("2d");
-
-      function drawBob(frame, energy) {
-        ctx.clearRect(0, 0, 32, 32);
-        const t = frame * 0.12;
-        const isDark = document.body.classList.contains("dark");
-        const clr = isDark ? "#e5e7eb" : "#374151";
-        ctx.strokeStyle = clr;
-        ctx.fillStyle   = clr;
-        ctx.lineWidth   = 1.5;
-        ctx.lineCap     = "round";
-
-        const cx = 16, cy = 8;
-        const bounce = energy > 0 ? Math.sin(t * 3) * energy * 1.2 : 0;
-        const wobble = energy > 5 ? Math.sin(t * 7) * 2 : 0;
-        const shake  = energy > 7 ? (Math.random() - 0.5) * energy * 0.5 : 0;
-        const bx = cx + shake, by = cy + bounce * 0.3;
-
-        // head
-        ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2); ctx.fill();
-
-        // body
-        const bodyTop = by + 4;
-        const bodyBot = by + 12 + Math.abs(bounce) * 0.2;
-        ctx.beginPath(); ctx.moveTo(bx, bodyTop); ctx.lineTo(bx, bodyBot); ctx.stroke();
-
-        // arms
-        const armSwing = energy > 0 ? Math.sin(t * 3) * Math.min(energy * 3, 30) : 0;
-        const armAlt   = energy > 7 ? Math.cos(t * 5) * 10 : 0;
-        ctx.save(); ctx.translate(bx, bodyTop + 3);
-        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-5+wobble, 5+armSwing); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo( 5+wobble, 5-armSwing+armAlt); ctx.stroke();
-        ctx.restore();
-
-        // legs
-        const legPhase = energy > 0 ? t * 3 : 0;
-        const legKick  = Math.min(energy * 4, 28);
-        ctx.save(); ctx.translate(bx, bodyBot);
-        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-3+Math.sin(legPhase)*legKick*0.4, 7+Math.cos(legPhase)*legKick*0.2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo( 3-Math.sin(legPhase)*legKick*0.4, 7-Math.cos(legPhase)*legKick*0.2); ctx.stroke();
-        ctx.restore();
-
-        // stars when hyper
-        if (energy > 6) {
-          const starCount = Math.floor(energy - 5);
-          for (let i = 0; i < starCount; i++) {
-            const angle = t * 2 + i * (Math.PI * 2 / starCount);
-            const r = 10 + energy * 0.5;
-            const sx = bx + Math.cos(angle) * r;
-            const sy = by - 2 + Math.sin(angle) * r * 0.5;
-            ctx.save(); ctx.translate(sx, sy);
-            ctx.fillStyle = "#f59e0b";
-            ctx.beginPath();
-            for (let j = 0; j < 5; j++) {
-              const a  = j * 1.2566 - Math.PI / 2;
-              const ra = j * 1.2566 - Math.PI / 2 + 0.6283;
-              if (j===0) ctx.moveTo(Math.cos(a)*2.5, Math.sin(a)*2.5);
-              else { ctx.lineTo(Math.cos(ra)*1.2, Math.sin(ra)*1.2); ctx.lineTo(Math.cos(a)*2.5, Math.sin(a)*2.5); }
-            }
-            ctx.closePath(); ctx.fill(); ctx.restore();
-          }
-        }
+    bobToggleRow.addEventListener("click", toggleBob);
+    bobTrack.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleBob();
       }
+    });
 
-      function tick() {
-        bobFrame++;
-        const now = Date.now();
-        if (now - lastTypeTime > 800) typingVelocity = Math.max(typingVelocity * 0.9, 0);
-        bobEnergy = Math.max(bobEnergy - 0.08, 0);
-        drawBob(bobFrame, bobEnergy);
-        bobRAF = requestAnimationFrame(tick);
-      }
-      tick();
+    searchInput.addEventListener("input", event => {
+      const value = searchInput.value;
+      const inputType = event.inputType || "";
+      const deleting = inputType.startsWith("delete") || value.length < lastValue.length;
+      lastValue = value;
+      react(deleting ? "deleting" : "typing", deleting ? 380 : 420);
+    });
+
+    searchInput.addEventListener("focus", () => react("focused", 340));
+    searchInput.addEventListener("blur", () => bob.classList.remove("is-focused"));
+
+    if (searchForm) {
+      searchForm.addEventListener("submit", event => {
+        if (!bobOn || motionQuery.matches || submitPending) return;
+        event.preventDefault();
+        submitPending = true;
+        clearReaction();
+        bob.classList.add("is-submitting");
+        window.setTimeout(() => {
+          searchForm.requestSubmit();
+        }, 180);
+      });
     }
 
-    // Init
-    syncTrack();
-  })();
-  </script>
+    document.addEventListener("visibilitychange", () => {
+      bob.classList.toggle("is-paused", document.hidden);
+    });
+
+    if (motionQuery.addEventListener) {
+      motionQuery.addEventListener("change", () => {
+        clearReaction();
+        bob.classList.toggle("is-enabled", bobOn);
+      });
+    } else if (motionQuery.addListener) {
+      motionQuery.addListener(() => {
+        clearReaction();
+        bob.classList.toggle("is-enabled", bobOn);
+      });
+    }
+
+    syncBob();
+})();
+</script>
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-analytics.js";
@@ -544,19 +1009,83 @@
     const analytics = getAnalytics(app);
   </script>
 
-<script type="module">
-    import { FallingLeaves } from "https://cdn.jsdelivr.net/npm/falling-leaves@0.1.0/+esm";
+<script src="https://cdn.jsdelivr.net/npm/@hiseb/confetti@2.2.0/dist/confetti.min.js"></script>
+<script>
+(function setupLogoConfetti(){
+    const logo = document.querySelector(".logo-stage--celebration .logo-main");
+    if (!logo || typeof window.confetti !== "function") return;
 
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        // The library's normal full-page fall starts above the viewport.
-        window.winterLeaves = new FallingLeaves({
-            count: 24,
-            shapes: ["birch", "oval"],
-            colors: ["#315d40", "#477b52", "#a7bc9a", "#d7e3e8", "#e6e0d1"],
-            opacity: 0.78,
-            zIndex: 4
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const colors = ["#ff6577", "#4c8ff0", "#f5bd45", "#36b99a", "#a58ae8"];
+
+    function burstAt(x, y, count = 58){
+        if (motionQuery.matches) return;
+        window.confetti({
+            position: { x, y },
+            count,
+            size: 0.82,
+            velocity: 150,
+            fade: true,
+            color: colors
         });
     }
+
+    function burstFromLogo(count){
+        const rect = logo.getBoundingClientRect();
+        burstAt(rect.left + rect.width / 2, rect.top + rect.height / 2, count);
+    }
+
+    window.addEventListener("load", () => burstFromLogo(68), { once: true });
+
+    logo.addEventListener("click", event => {
+        burstAt(event.clientX, event.clientY, 48);
+    });
+
+    logo.addEventListener("keydown", event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        burstFromLogo(48);
+    });
+})();
+</script>
+<!-- balloons-js 0.0.3 (MIT) -->
+<script type="module">
+(function setupHomepageBalloons(){
+    const logo = document.querySelector(".logo-stage--celebration .logo-main");
+    if (!logo) return;
+
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let running = false;
+    let releaseBalloons = null;
+
+    async function launchBalloons(){
+        if (motionQuery.matches || running) return;
+        running = true;
+
+        try {
+            if (!releaseBalloons) {
+                const module = await import("https://cdn.jsdelivr.net/npm/balloons-js@0.0.3/dist/index.esm.js");
+                releaseBalloons = module.balloons;
+            }
+
+            if (typeof releaseBalloons === "function") {
+                await releaseBalloons();
+            }
+        } catch (error) {
+            console.warn("360 homepage balloon effect could not load.", error);
+        } finally {
+            running = false;
+        }
+    }
+
+    window.addEventListener("load", launchBalloons, { once: true });
+    logo.addEventListener("click", launchBalloons);
+    logo.addEventListener("keydown", event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        launchBalloons();
+    });
+})();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Snowstorm/20131208/snowstorm-min.js"></script>
 <script>
