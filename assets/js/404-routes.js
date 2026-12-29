@@ -518,6 +518,31 @@ window.SIXTY360_ROUTE_INDEX = [
         "label": "Stocks"
     },
     {
+        "path": "/team/Dan",
+        "label": "Dan",
+        "redirect": "/team/Dan.html"
+    },
+    {
+        "path": "/team/Ethan",
+        "label": "Ethan",
+        "redirect": "/team/Ethan.html"
+    },
+    {
+        "path": "/team/Jayden",
+        "label": "Jayden",
+        "redirect": "/team/Jayden.html"
+    },
+    {
+        "path": "/team/Mingze",
+        "label": "Mingze",
+        "redirect": "/team/Mingze.html"
+    },
+    {
+        "path": "/team/Zaki",
+        "label": "Zaki",
+        "redirect": "/team/Zaki.html"
+    },
+    {
         "path": "/tos",
         "label": "tos"
     },
