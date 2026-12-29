@@ -1,0 +1,56 @@
+name: Scheduled 4.0 release merge
+
+on:
+    schedule:
+        - cron: "30 10 5 1 *"
+          timezone: "America/New_York"
+
+permissions:
+    contents: read
+    pull-requests: write
+    checks: read
+
+concurrency:
+    group: scheduled-360-4-0-merge
+    cancel-in-progress: false
+
+jobs:
+    merge-release:
+        name: Merge 4.0 release PR
+        runs-on: ubuntu-latest
+        steps:
+            - name: Verify scheduled release date
+              shell: bash
+              run: |
+                  if [[ "$(date -u +%Y-%m-%d)" != "2027-01-05" ]]; then
+                      echo "This one-time schedule is only valid on January 5, 2027."
+                      exit 0
+                  fi
+
+            - name: Verify PR state and required checks
+              id: verify
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              shell: bash
+              run: |
+                  pr="$(gh pr view 104 --repo 360DigitalCo/360 --json state,baseRefName,headRefName,isDraft,mergeable,mergeStateStatus)"
+                  echo "$pr"
+
+                  state="$(jq -r '.state' <<< "$pr")"
+                  base="$(jq -r '.baseRefName' <<< "$pr")"
+                  head="$(jq -r '.headRefName' <<< "$pr")"
+                  draft="$(jq -r '.isDraft' <<< "$pr")"
+                  mergeable="$(jq -r '.mergeable' <<< "$pr")"
+
+                  if [[ "$state" != "OPEN" || "$base" != "master" || "$head" != "4.0" || "$draft" != "false" || "$mergeable" != "MERGEABLE" ]]; then
+                      echo "::error::PR #104 is not in the expected open, ready, mergeable state. No merge attempted."
+                      exit 1
+                  fi
+
+                  gh pr checks 104 --repo 360DigitalCo/360 --required
+
+            - name: Merge PR #104
+              if: steps.verify.outcome == 'success'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh pr merge 104 --repo 360DigitalCo/360 --merge --delete-branch=false
