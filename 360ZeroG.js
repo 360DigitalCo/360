@@ -12,10 +12,17 @@
   const SEL = ".sidebar, .settings-panel, .result-card, .game-card, .stat-card, .ai-bubble.assistant, #quoteCard, #weatherContent, #ai-output, #shortResult, .translator-box, .infobox, .knowledge-panel, .paa-section, .chat-left, .auth-box, .modal-box, .emoji-picker, #profile-popup, #suggestions-dropdown, .msg-actions, .reaction-pill, #search-form, .custom-search-form, #strip-search-form, #chat-input-row, .search-bar-strip, .chat-header, .logo-main, .clock-pill, .weather-chip, .page-btn, .pill-btn, input:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"color\"]):not([type=\"file\"]), textarea, select";
   const SUN_KEY = "360_zerog_sun";
   let on = false, mo = null, space = null;
+  let seen = new WeakSet();
+  let queuedGlassScan = new WeakSet();
+  const glassScanQueue = [];
+  const autoGlassElements = new Set();
+  let glassScanScheduled = false;
+  let glassScanIdleId = null;
+  let glassScanTimer = null;
+  const GLASS_SCAN_SELECTOR = "div,section,aside,header,nav,main,article,form,dialog,footer,ul,details";
   /* Apps and Games hubs are excluded on purpose (no effect there). */
   const P = location.pathname.toLowerCase().replace(/\.html$/, "").replace(/\/+$/, "") || "/";
   const EXCLUDED = P === "/apps" || P === "/apps/index" || P === "/games" || P.indexOf("/games/") === 0;
-  let seen = new WeakSet();
   /* Make sure the stylesheet is present even on pages without main.js */
   if (!document.querySelector('link[href$="360ZeroG.css"]')) {
     const l = document.createElement("link");
@@ -32,19 +39,6 @@
     document.body.classList.toggle("zg-sun-left", sunSide() === "left");
     document.body.classList.toggle("zg-sun-right", sunSide() === "right");
   }
-  function lens() {
-    if (document.getElementById("zg-lens-svg")) return;
-    const d = document.createElement("div");
-    d.id = "zg-lens-svg";
-    d.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
-    d.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"><filter id="zg-lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
-      '<feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="n"/>' +
-      '<feDisplacementMap in="SourceGraphic" in2="n" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>';
-    document.body.appendChild(d);
-  }
-
-
-
   /* ── Procedural Andromeda galaxy — GPU shader (no image, no load wait).
         Draws on the very first frame; the arms/dust swirl very slowly. ── */
   const GL_VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
@@ -140,49 +134,124 @@ void main(){
     const U = { r: gl.getUniformLocation(p, "uRes"), t: gl.getUniformLocation(p, "uT"), k: gl.getUniformLocation(p, "uK") };
     return { draw(w, h, t, k) { gl.viewport(0, 0, w, h); gl.uniform2f(U.r, w, h); gl.uniform1f(U.t, t); gl.uniform1f(U.k, k); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
   }
-  const GAL = { box: null, neb: null, stars: null, raf: 0, last: 0, t0: performance.now() };
-  function galSize() {
-    const css = Math.max(innerWidth, innerHeight), dpr = window.devicePixelRatio || 1;
-    return { nb: Math.min(1024, Math.max(640, Math.round(css * dpr * 0.8))), ss: Math.min(2560, Math.max(1024, Math.round(css * dpr))), dpr };
-  }
-  function galStars() {
-    const z = galSize(), cv = GAL.box.querySelector(".zg-gs");
-    if (cv.width !== z.ss) cv.width = cv.height = z.ss;
-    GAL.stars.draw(z.ss, z.ss, REDUCED ? 0 : (performance.now() - GAL.t0) / 1000, Math.min(2, z.dpr));
-  }
-  function galFrame(now) {
-    GAL.raf = requestAnimationFrame(galFrame);
-    if (!on || document.hidden || !document.body.classList.contains("dark")) return;
-    if (now - GAL.last < 66) return;                                   /* ~15 fps is plenty for a barely-moving swirl */
-    GAL.last = now;
-    const z = galSize(), cv = GAL.box.querySelector(".zg-gn");
-    if (cv.width !== z.nb) { cv.width = cv.height = z.nb; GAL.neb.draw(z.nb, z.nb, 0, 1); }   /* galaxy is static: only redraw on resize */
-    galStars();                                                        /* tiny stars blink slowly */
-  }
+  const GAL = { box: null, neb: null, stars: null, timer: 0, t0: performance.now() };
   const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function galSize() {
+    const css = Math.max(innerWidth, innerHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1);
+    return {
+      nb: Math.min(640, Math.max(480, Math.round(css * 0.45))),
+      ss: Math.min(1600, Math.max(800, Math.round(css * 0.7))),
+      dpr
+    };
+  }
+
+  function galStars() {
+    if (!GAL.box || !GAL.stars) return;
+    const size = galSize();
+    const canvas = GAL.box.querySelector(".zg-gs");
+    if (canvas.width !== size.ss) canvas.width = canvas.height = size.ss;
+    GAL.stars.draw(size.ss, size.ss, REDUCED ? 0 : (performance.now() - GAL.t0) / 1000, 1);
+  }
+
+  function galaxyShouldAnimate() {
+    return on && !REDUCED && !document.hidden &&
+      document.body.classList.contains("dark") &&
+      !document.body.classList.contains("has-custom-bg") &&
+      GAL.box && GAL.neb && GAL.stars;
+  }
+
+  function stopGalaxyLoop() {
+    if (GAL.timer) {
+      clearTimeout(GAL.timer);
+      GAL.timer = 0;
+    }
+  }
+
+  function scheduleGalaxyLoop() {
+    if (!galaxyShouldAnimate()) {
+      stopGalaxyLoop();
+      return;
+    }
+    if (!GAL.timer) GAL.timer = window.setTimeout(galFrame, 250);
+  }
+
+  function galFrame() {
+    GAL.timer = 0;
+    if (!galaxyShouldAnimate()) return;
+    galStars();
+    scheduleGalaxyLoop();
+  }
+
   function startGalaxy(box) {
-    if (GAL.box === box && GAL.raf) return;
+    if (!document.body.classList.contains("dark")) {
+      GAL.box = box;
+      return;
+    }
+
+    if (GAL.box === box && GAL.neb && GAL.stars) {
+      scheduleGalaxyLoop();
+      return;
+    }
+
     box.innerHTML = '<canvas class="zg-gn"></canvas><canvas class="zg-gs"></canvas>';
-    box.querySelectorAll("canvas").forEach((c) => { c.style.cssText = "position:absolute;inset:0;width:100%;height:100%"; });
+    box.querySelectorAll("canvas").forEach((canvas) => {
+      canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+    });
     GAL.box = box;
     GAL.neb = mkGL(box.querySelector(".zg-gn"), GL_NEB);
     GAL.stars = mkGL(box.querySelector(".zg-gs"), GL_STARS);
-    if (!GAL.neb || !GAL.stars) { console.warn("WebGL unavailable — galaxy disabled"); return; }
+
+    if (!GAL.neb || !GAL.stars) {
+      console.warn("WebGL unavailable — galaxy disabled");
+      return;
+    }
+
+    const size = galSize();
+    const nebulaCanvas = box.querySelector(".zg-gn");
+    nebulaCanvas.width = nebulaCanvas.height = size.nb;
+    GAL.neb.draw(size.nb, size.nb, 0, 1);
     galStars();
-    const z = galSize(), cv = box.querySelector(".zg-gn"); cv.width = cv.height = z.nb;
-    GAL.neb.draw(z.nb, z.nb, 0, 1);                                    /* first frame: synchronous, zero wait */
     box.classList.add("loaded");
-    GAL.raf = requestAnimationFrame(galFrame);
+    scheduleGalaxyLoop();
   }
-  let galTimer = 0;
-  window.addEventListener("resize", () => { clearTimeout(galTimer); galTimer = setTimeout(() => { if (GAL.stars) galStars(); }, 250); });
+
+  function syncGalaxyLoop() {
+    if (!on || !document.body.classList.contains("dark")) {
+      stopGalaxyLoop();
+      return;
+    }
+    if (!GAL.box && space) GAL.box = space.querySelector(".zg-galimg");
+    if (GAL.box && (!GAL.neb || !GAL.stars)) {
+      startGalaxy(GAL.box);
+      return;
+    }
+    scheduleGalaxyLoop();
+  }
+
+  let galResizeTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(galResizeTimer);
+    galResizeTimer = setTimeout(() => {
+      if (!GAL.box || !GAL.neb || !GAL.stars) return;
+      const size = galSize();
+      const nebulaCanvas = GAL.box.querySelector(".zg-gn");
+      if (nebulaCanvas.width !== size.nb) {
+        nebulaCanvas.width = nebulaCanvas.height = size.nb;
+        GAL.neb.draw(size.nb, size.nb, 0, 1);
+      }
+      galStars();
+      scheduleGalaxyLoop();
+    }, 250);
+  });
+  document.addEventListener("visibilitychange", syncGalaxyLoop);
   function buildSpace() {
-    lens();
     if (space && document.body.contains(space)) return;
     space = document.createElement("div");
     space.id = "zg-space";
     let h = '<div class="zg-sunwrap"><div class="zg-bloom"></div><div class="zg-rays zg-rays-c"></div><div class="zg-rays zg-rays-a"></div><div class="zg-rays zg-rays-b"></div><div class="zg-sun"></div></div>';
-    for (let i = 0; i < 180; i++) {
+    for (let i = 0; i < 96; i++) {
       const lvl = Math.random(), sz = lvl > .93 ? 3 : lvl > .7 ? 2 : 1.2;
       const o2 = lvl > .93 ? 1 : lvl > .7 ? .85 : lvl > .4 ? .55 : .3;
       h += `<i class="zg-star" style="left:${rnd(0,100)}%;top:${rnd(0,100)}%;width:${sz}px;height:${sz}px;` +
@@ -208,36 +277,124 @@ void main(){
     /* intentionally static */
   }
   const rgba = (c) => { const m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,/\s]+([\d.]+))?/.exec(c); return m ? (m[4] === undefined ? 1 : +m[4]) : 0; };
-  function autoGlass() {
-    const vw = innerWidth, vh = innerHeight;
-    const els = document.querySelectorAll("div,section,aside,header,nav,main,article,form,dialog,footer,ul,details");
-    const lim = Math.min(els.length, 4000);
-    for (let i = 0; i < lim; i++) {
-      const el = els[i];
-      if (seen.has(el) || el.closest("#zg-space,#zg-lens-svg")) continue;
-      seen.add(el);
-      if (el.matches(SEL) || el.matches(".leaflet-container,.leaflet-pane")) continue;
-      if (el.querySelector(":scope > canvas, :scope > video, :scope > iframe")) continue;
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      const bi = cs.backgroundImage, grad = bi !== "none" && bi.indexOf("gradient") > -1 && bi.indexOf("url(") < 0;
-      if (bi !== "none" && !grad) continue;                          /* photos / url() backgrounds are left alone */
-      if (!grad && rgba(cs.backgroundColor) < 0.3) continue;
-      const r = el.getBoundingClientRect();
-      if (grad && r.width * r.height < 20000) continue;              /* gradient buttons/chips stay as they are */
-      if (r.width < 40 || r.height < 28 || r.width * r.height < 3500) continue;
-      if (r.width >= vw * 0.96 && r.height >= vh * 0.88 && cs.position !== "fixed") { el.classList.add("zg-clear"); continue; }
-      const nested = el.parentElement && el.parentElement.closest(".zg-auto," + SEL);
-      el.classList.add(nested ? "zg-flatA" : "zg-auto");
+  function classifyAutoGlass(el) {
+    if (!el.isConnected || el.closest("#zg-space")) return null;
+    if (el.matches(SEL) || el.matches(".leaflet-container,.leaflet-pane")) return null;
+    if (el.querySelector(":scope > canvas, :scope > video, :scope > iframe")) return null;
+
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return null;
+
+    const image = style.backgroundImage;
+    const gradient = image !== "none" && image.includes("gradient") && !image.includes("url(");
+    if (image !== "none" && !gradient) return null;
+    if (!gradient && rgba(style.backgroundColor) < 0.3) return null;
+
+    const rect = el.getBoundingClientRect();
+    const area = rect.width * rect.height;
+    if (gradient && area < 20000) return null;
+    if (rect.width < 40 || rect.height < 28 || area < 3500) return null;
+
+    if (
+      rect.width >= innerWidth * 0.96 &&
+      rect.height >= innerHeight * 0.88 &&
+      style.position !== "fixed"
+    ) {
+      return "zg-clear";
+    }
+
+    const nested = el.parentElement && el.parentElement.closest(".zg-auto," + SEL);
+    return nested ? "zg-flatA" : "zg-auto";
+  }
+
+  function scheduleGlassScan() {
+    if (!on || glassScanScheduled || !glassScanQueue.length) return;
+    glassScanScheduled = true;
+
+    if (typeof window.requestIdleCallback === "function") {
+      glassScanIdleId = window.requestIdleCallback(processGlassScan, { timeout: 350 });
+    } else {
+      glassScanTimer = window.setTimeout(() => processGlassScan(null), 16);
     }
   }
+
+  function processGlassScan(deadline) {
+    glassScanScheduled = false;
+    glassScanIdleId = null;
+    glassScanTimer = null;
+
+    if (!on) {
+      glassScanQueue.length = 0;
+      return;
+    }
+
+    const updates = [];
+    const started = performance.now();
+    let processed = 0;
+
+    while (
+      glassScanQueue.length &&
+      processed < 100 &&
+      (processed < 8 ||
+        (deadline && deadline.timeRemaining() > 2) ||
+        performance.now() - started < 5)
+    ) {
+      const element = glassScanQueue.pop();
+      processed++;
+      if (!element || !element.isConnected || seen.has(element)) continue;
+      seen.add(element);
+
+      for (let child = element.lastElementChild; child; child = child.previousElementSibling) {
+        if (!seen.has(child) && !queuedGlassScan.has(child)) {
+          queuedGlassScan.add(child);
+          glassScanQueue.push(child);
+        }
+      }
+
+      if (!element.matches(GLASS_SCAN_SELECTOR)) continue;
+      const className = classifyAutoGlass(element);
+      if (className) updates.push([element, className]);
+    }
+
+    for (const [element, className] of updates) {
+      element.classList.add(className);
+      autoGlassElements.add(element);
+    }
+
+    scheduleGlassScan();
+  }
+
+  function queueGlassScan(root) {
+    if (!on || !(root instanceof Element)) return;
+    if (seen.has(root) || queuedGlassScan.has(root)) return;
+    queuedGlassScan.add(root);
+    glassScanQueue.push(root);
+    scheduleGlassScan();
+  }
+
+  function cancelGlassScan() {
+    if (glassScanIdleId !== null && typeof window.cancelIdleCallback === "function") {
+      window.cancelIdleCallback(glassScanIdleId);
+    }
+    if (glassScanTimer !== null) clearTimeout(glassScanTimer);
+    glassScanIdleId = null;
+    glassScanTimer = null;
+    glassScanScheduled = false;
+    glassScanQueue.length = 0;
+    queuedGlassScan = new WeakSet();
+  }
+
   function scan() {
-    if (!on) return;
-    autoGlass();
-    /* elements stay still — no floating */
+    if (on) queueGlassScan(document.body);
   }
   function clear() {
-    seen = new WeakSet(); document.querySelectorAll(".zg-auto,.zg-flatA,.zg-clear").forEach((el) => el.classList.remove("zg-auto", "zg-flatA", "zg-clear"));
+    cancelGlassScan();
+    stopGalaxyLoop();
+    seen = new WeakSet();
+    for (const element of autoGlassElements) {
+      element.classList.remove("zg-auto", "zg-flatA", "zg-clear");
+    }
+    autoGlassElements.clear();
     document.querySelectorAll("[data-zg]").forEach((el) => {
       el.classList.remove("zg-float");
       el.removeAttribute("data-zg");
@@ -259,13 +416,19 @@ void main(){
     document.body.classList.toggle(CLS, v);
     document.documentElement.classList.toggle("zg-root", v);
     if (v) {
-      syncTheme(); applySun(); buildSpace(); bgWatch();
+      syncTheme(); applySun(); bgWatch(); buildSpace();
       scan();
       if (!mo) {
-        let t = 0;
-        mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 150); });
+        mo = new MutationObserver((records) => {
+          for (const record of records) {
+            for (const node of record.addedNodes) {
+              if (node instanceof Element) queueGlassScan(node);
+            }
+          }
+        });
         mo.observe(document.body, { childList: true, subtree: true });
       }
+      syncGalaxyLoop();
     } else {
       if (mo) { mo.disconnect(); mo = null; }
       clear();
@@ -292,8 +455,12 @@ void main(){
     get isOn() { return on; },
   };
   function init() {
-    new MutationObserver(() => {            /* Wide / Gallium switched on later → Zero-G steps aside */
-      if (on && (document.body.classList.contains("wide-mode") || document.body.classList.contains("gallium-mode"))) set(false);
+    new MutationObserver(() => {
+      if (on && (document.body.classList.contains("wide-mode") || document.body.classList.contains("gallium-mode"))) {
+        set(false);
+      } else {
+        syncGalaxyLoop();
+      }
     }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     let v = false;
     try { v = localStorage.getItem(KEY) === "true"; } catch (e) {}

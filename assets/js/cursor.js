@@ -13,6 +13,7 @@
 
     let rafId = null;
     let trailActive = true;
+    let lastFrameTime = 0;
 
     function inject() {
       ['cursor-dot', 'cursor-trail', 'cursor-crosshair', 'cursor-blob'].forEach(cls => {
@@ -34,56 +35,55 @@
       let mx = 0, my = 0;
       let tx = 0, ty = 0;
 
+      function positionCursor(element, x, y) {
+        if (!element) return;
+        element.style.transform =
+          `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+      }
+
       function moveCursor(e) {
         if (e.pointerType === 'touch') return;
+
         mx = e.clientX;
         my = e.clientY;
 
-        if (dot) {
-          dot.style.left = mx + 'px';
-          dot.style.top = my + 'px';
-        }
+        positionCursor(dot, mx, my);
+        positionCursor(crosshair, mx, my);
 
-        if (crosshair) {
-          crosshair.style.left = mx + 'px';
-          crosshair.style.top = my + 'px';
+        if (trailActive && rafId === null) {
+          lastFrameTime = 0;
+          rafId = requestAnimationFrame(animateTrail);
         }
       }
 
       document.addEventListener('pointermove', moveCursor, { passive: true });
-      document.addEventListener('mousemove', moveCursor, { passive: true });
 
-      function animateTrail() {
+      function animateTrail(now) {
         const dx = mx - tx;
         const dy = my - ty;
+        const elapsed = lastFrameTime
+          ? Math.min(now - lastFrameTime, 40)
+          : 16;
+        const easing = 1 - Math.exp(-elapsed / 38);
 
-        tx += dx * 0.18;
-        ty += dy * 0.18;
+        lastFrameTime = now;
+        tx += dx * easing;
+        ty += dy * easing;
 
-        if (trail) {
-          trail.style.left = tx + 'px';
-          trail.style.top = ty + 'px';
-        }
+        positionCursor(trail, tx, ty);
+        positionCursor(blob, tx, ty);
 
-        if (blob) {
-          blob.style.left = tx + 'px';
-          blob.style.top = ty + 'px';
-        }
-
-        if (Math.abs(dx) > 0.3 || Math.abs(dy) > 0.3) {
+        if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
           rafId = requestAnimationFrame(animateTrail);
         } else {
+          tx = mx;
+          ty = my;
+          positionCursor(trail, tx, ty);
+          positionCursor(blob, tx, ty);
           rafId = null;
+          lastFrameTime = 0;
         }
       }
-
-      function startTrail() {
-        if (trailActive && rafId === null) {
-          rafId = requestAnimationFrame(animateTrail);
-        }
-      }
-
-      document.addEventListener('mousemove', startTrail);
 
       let savedStyle = 'default';
       let savedColor = null;
@@ -193,6 +193,7 @@
       if (!trailActive && rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
+        lastFrameTime = 0;
       }
     }
 

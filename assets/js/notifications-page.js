@@ -23,7 +23,16 @@
 
   function icon(row){
     const kind = category(row);
-    return kind === 'stocks' ? '↗' : kind === 'news' ? '▤' : row.room_type === 'dm' ? '✉' : '◉';
+    if(kind === 'stocks'){
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V9"/><path d="M10 17V5"/><path d="M16 17v-6"/><path d="m3 7 6-3 5 3 7-4"/><path d="M17 3h4v4"/></svg>';
+    }
+    if(kind === 'news'){
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>';
+    }
+    if(row.room_type === 'dm'){
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8"/><path d="M8 14h5"/></svg>';
   }
 
   function timeLabel(value){
@@ -47,21 +56,40 @@
     const rows = filteredRows();
     const unreadCount = (api?.rows || []).filter(unread).filter(row => api.enabled(category(row))).length;
     count.textContent = unreadCount + ' unread';
+    const markAllRead = $('#markAllRead');
+    if(markAllRead) markAllRead.disabled = unreadCount === 0;
+
     if(!rows.length){
-      list.innerHTML = '<div class="notification-empty">You’re all caught up. New chat, stock, and feed updates will show here.</div>';
+      const categoryName = filter === 'all' ? '' : filter;
+      const emptyTitle = filter === 'all' ? 'You’re all caught up' : 'No ' + categoryName + ' notifications yet';
+      const emptyBody = filter === 'all'
+        ? 'New chat, stock, and feed updates will appear here.'
+        : 'Switch to All to see other updates, or check back when this category has something new.';
+      list.innerHTML = `<div class="notification-empty">
+        <span class="notification-empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="m7 9 3 3 7-5"/></svg></span>
+        <strong>${escapeHTML(emptyTitle)}</strong>
+        <span>${escapeHTML(emptyBody)}</span>
+      </div>`;
       return;
     }
 
     list.innerHTML = rows.map(row => {
       const isUnread = unread(row);
-      const quantity = row.count > 1 && category(row) === 'chat' ? ' · ' + row.count + ' new messages' : '';
+      const kind = category(row);
+      const kindLabel = kind === 'stocks' ? 'Stocks' : kind === 'news' ? 'News' : 'Chat';
+      const quantity = row.count > 1 && kind === 'chat' ? ' · ' + row.count + ' new messages' : '';
       const title = row.title || (row.notif_type === 'dm_message' ? 'New direct message' : 'Notification');
-      return `<button class="notification-item${isUnread ? ' unread' : ''}" type="button" data-id="${escapeHTML(row.id)}" data-link="${escapeHTML(row.link || '')}">
-        <span class="notification-icon">${icon(row)}</span>
+      const timestamp = row.updated_at || row.last_msg_at || row.created_at;
+      return `<button class="notification-item${isUnread ? ' unread' : ''}" type="button" data-category="${kind}" data-id="${escapeHTML(row.id)}" data-link="${escapeHTML(row.link || '')}">
+        <span class="notification-icon" aria-hidden="true">${icon(row)}</span>
         <span class="notification-copy">
           <span class="notification-title">${escapeHTML(title)}${escapeHTML(quantity)}</span>
           <span class="notification-body">${escapeHTML(row.body || '')}</span>
-          <span class="notification-meta">${escapeHTML(timeLabel(row.updated_at || row.last_msg_at || row.created_at))}${isUnread ? '<span class="notification-unread-dot"></span>' : ''}</span>
+          <span class="notification-meta">
+            <span class="notification-kind">${kindLabel}</span>
+            <span class="notification-time">${escapeHTML(timeLabel(timestamp))}</span>
+            ${isUnread ? '<span class="notification-unread-dot" aria-label="Unread"></span>' : ''}
+          </span>
         </span>
       </button>`;
     }).join('');
@@ -141,11 +169,20 @@
       catch(e){ state.textContent = 'Could not mark notifications as read.'; }
     });
 
-    filterButtons.forEach(button => button.addEventListener('click', () => {
-      filter = button.dataset.filter;
-      filterButtons.forEach(item => item.classList.toggle('active', item === button));
-      render();
-    }));
+    filterButtons.forEach(button => {
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', 'notificationsList');
+      button.setAttribute('aria-selected', String(button.classList.contains('active')));
+      button.addEventListener('click', () => {
+        filter = button.dataset.filter;
+        filterButtons.forEach(item => {
+          const selected = item === button;
+          item.classList.toggle('active', selected);
+          item.setAttribute('aria-selected', String(selected));
+        });
+        render();
+      });
+    });
 
     list.addEventListener('click', e => {
       const row = e.target.closest('.notification-item');

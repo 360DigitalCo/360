@@ -43,7 +43,7 @@ const SURFACE_SELECTOR = [
     ".emoji-picker"
 ].join(",");
 
-const MAX_SURFACES = 48;
+const MAX_SURFACES = 12;
 const GLASS_PROPS = Object.freeze({
     material: "clear",
     tint: 0.24,
@@ -58,6 +58,7 @@ let root = null;
 let rootContainer = null;
 let observer = null;
 let readyListener = null;
+let renderFrame = 0;
 let nextSurfaceId = 0;
 const surfaces = new Map();
 
@@ -127,6 +128,14 @@ function renderSurfaces() {
     root.render(createElement(Fragment, null, ...portals));
 }
 
+function scheduleRender() {
+    if (!root || renderFrame) return;
+    renderFrame = requestAnimationFrame(() => {
+        renderFrame = 0;
+        renderSurfaces();
+    });
+}
+
 function createReactRoot() {
     if (root || !document.body) return;
     rootContainer = document.createElement("div");
@@ -170,7 +179,7 @@ function start() {
                 changed = registerSubtree(added) || changed;
             }
         }
-        if (changed) renderSurfaces();
+        if (changed) scheduleRender();
     });
     observer.observe(document.body, { childList: true, subtree: true });
 }
@@ -183,6 +192,10 @@ function stop() {
     if (observer) {
         observer.disconnect();
         observer = null;
+    }
+    if (renderFrame) {
+        cancelAnimationFrame(renderFrame);
+        renderFrame = 0;
     }
     if (root) flushSync(() => root.render(null));
     for (const element of [...surfaces.keys()]) releaseSurface(element);

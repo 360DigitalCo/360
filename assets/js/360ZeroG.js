@@ -265,8 +265,21 @@ void main(){
       scan();
       if (!mo) {
         let t = 0;
-        mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 150); });
-        mo.observe(document.body, { childList: true, subtree: true });
+        mo = new MutationObserver(() => {
+          if (!t) {
+            t = setTimeout(() => {
+              t = 0;
+              scan();
+            }, 600);
+          }
+        });
+        mo.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class", "style", "hidden", "open"]
+        });
+        [400, 1200, 3000, 6000].forEach(ms => setTimeout(scan, ms));
       }
     } else {
       if (mo) { mo.disconnect(); mo = null; }
