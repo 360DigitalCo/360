@@ -20,14 +20,18 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Verify scheduled release date
+              id: date
               shell: bash
               run: |
-                  if [[ "$(date -u +%Y-%m-%d)" != "2027-01-05" ]]; then
-                      echo "This one-time schedule is only valid on January 5, 2027."
-                      exit 0
+                  if [[ "$(date -u +%Y-%m-%d)" == "2027-01-05" ]]; then
+                      echo "should_run=true" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "should_run=false" >> "$GITHUB_OUTPUT"
+                      echo "Outside the one-time release date. Nothing to do."
                   fi
 
             - name: Verify PR state and required checks
+              if: steps.date.outputs.should_run == 'true'
               id: verify
               env:
                   GH_TOKEN: ${{ github.token }}
@@ -50,7 +54,7 @@ jobs:
                   gh pr checks 104 --repo 360DigitalCo/360 --required
 
             - name: Merge PR #104
-              if: steps.verify.outcome == 'success'
+              if: steps.date.outputs.should_run == 'true' && steps.verify.outcome == 'success'
               env:
                   GH_TOKEN: ${{ github.token }}
               run: gh pr merge 104 --repo 360DigitalCo/360 --merge --delete-branch=false
