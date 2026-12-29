@@ -451,7 +451,7 @@ async function getProfile(uid){
   if(profileCache[uid]) return profileCache[uid];
   try{
     const{data}=await sb.from('profiles')
-      .select('username,avatar_url,role,tag,email,first_name,last_name,banned,muted_until,warn_count')
+      .select('username,avatar_url,role,tag,special_chat_badge,email,first_name,last_name,banned,muted_until,warn_count')
       .eq('id',uid).single();
     const p=data||{username:'Unknown',avatar_url:null,role:'user'};
     if(!p.username) p.username=[p.first_name,p.last_name].filter(Boolean).join(' ')||'Unknown';
@@ -954,6 +954,18 @@ function buildMsgHeader(msg){
     const b=document.createElement('span');b.className='dc-msg-role-badge';b.style.background=roleColors[msg.role];b.textContent=msg.role;hdr.appendChild(b);
   }
   if(msg.tag){const b=document.createElement('span');b.className='dc-msg-role-badge';b.style.background='#6366f1';b.textContent=msg.tag;hdr.appendChild(b);}
+  if(msg.user_id){
+    getProfile(msg.user_id).then(profile=>{
+      if(!profile?.special_chat_badge||!hdr.isConnected) return;
+      const badge=document.createElement('span');
+      badge.className='dc-msg-special-badge';
+      badge.textContent=profile.special_chat_badge;
+      badge.title='Special 360 anniversary chat badge';
+      badge.style.cssText='display:inline-flex;align-items:center;border:1px solid #5bb450;border-radius:999px;background:#5bb450;color:#fff;font-size:10px;font-weight:700;line-height:1.4;padding:2px 8px;white-space:nowrap;vertical-align:middle;';
+      const time=hdr.querySelector('.dc-msg-time');
+      hdr.insertBefore(badge,time||null);
+    }).catch(()=>{});
+  }
   const time=document.createElement('span'); time.className='dc-msg-time'; time.textContent=formatTime(msg.created_at);
   hdr.appendChild(time);
   return hdr;
@@ -1565,6 +1577,14 @@ async function loadMembers(){
       const sub=document.createElement('div'); sub.style.cssText='font-size:11px;color:var(--dc-muted);';
       const badges=[]; if(isOwner)badges.push(ICON.crown+' Owner');else if(p.role==='admin')badges.push(ICON.shield+' Admin');else if(p.role==='mod')badges.push(ICON.shield+' Mod');
       if(p.tag)badges.push(esc(p.tag)); sub.innerHTML=badges.join(' · ')||'Member';
+      if(p.special_chat_badge){
+        const specialBadge=document.createElement('span');
+        specialBadge.className='dc-member-special-badge';
+        specialBadge.textContent=p.special_chat_badge;
+        specialBadge.title='Special 360 anniversary chat badge';
+        sub.appendChild(document.createTextNode(' '));
+        sub.appendChild(specialBadge);
+      }
       nameWrap.appendChild(name); nameWrap.appendChild(sub);
       if(p.current_activity){try{
         const act=typeof p.current_activity==='string'?JSON.parse(p.current_activity):p.current_activity;
@@ -2296,6 +2316,9 @@ async function showProfilePopup(userId,anchorEl){
   else av.textContent=getInitials(p.username);
   document.getElementById('pp-name').textContent=p.username||'Unknown';
   document.getElementById('pp-tag').textContent=p.tag?`[${p.tag}]`:'';
+  const specialBadge=document.getElementById('pp-special-chat-badge');
+  specialBadge.textContent=p.special_chat_badge||'';
+  specialBadge.hidden=!p.special_chat_badge;
   const re=document.getElementById('pp-role'); re.textContent=p.role||'user'; re.style.background=bc[p.role||'user']||'#3b82f6';
   document.getElementById('pp-email').textContent=p.email||'';
   const chatP=await loadChatProfile(userId);
