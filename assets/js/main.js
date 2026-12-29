@@ -1602,16 +1602,323 @@ if (clickSound) {
 /* ============================================================
    PWA INSTALL
    ============================================================ */
-let deferredPrompt;
-const installBtn = $("#installBtn");
+(function initPwaInstallBanner() {
+    const dismissedStorageKey = "360-pwa-install-dismissed";
+    const legacyButtons = document.querySelectorAll("#installBtn");
 
-window.addEventListener("beforeinstallprompt", e => {
-  e.preventDefault();
-  deferredPrompt = e;
-  if (installBtn) installBtn.style.display = "block";
-});
+    legacyButtons.forEach(button => button.remove());
 
-if (installBtn) installBtn.onclick = () => deferredPrompt?.prompt();
+    const banner = document.createElement("aside");
+    banner.id = "pwa-install-banner";
+    banner.className = "pwa-install-banner";
+    banner.setAttribute("role", "region");
+    banner.setAttribute("aria-label", "Download 360");
+    banner.dataset.position = "bottom-right";
+    banner.hidden = true;
+    banner.innerHTML = `
+        <img class="pwa-install-banner__icon" src="/favicon.ico" alt="" aria-hidden="true">
+        <div class="pwa-install-banner__copy">
+            <p class="pwa-install-banner__title">Get the 360 app</p>
+            <p class="pwa-install-banner__description">Download the version for your device.</p>
+        </div>
+        <a class="pwa-install-banner__action" href="/download">
+            Download <span class="pwa-install-banner__arrow" aria-hidden="true">→</span>
+        </a>
+        <button class="pwa-install-banner__close" type="button" aria-label="Dismiss install banner">×</button>
+        <span class="pwa-install-banner__accent" aria-hidden="true"></span>
+    `;
+
+    document.body.appendChild(banner);
+
+    const closeButton = banner.querySelector(".pwa-install-banner__close");
+
+    let installAvailable = false;
+    let dismissed = false;
+    let showTimer = null;
+    let placementFrame = 0;
+
+    try {
+        dismissed = sessionStorage.getItem(dismissedStorageKey) === "true";
+    } catch {
+        dismissed = false;
+    }
+
+    function isInstalled() {
+        const standalone = window.matchMedia
+            ? window.matchMedia("(display-mode: standalone)").matches
+            : false;
+
+        return standalone || navigator.standalone === true;
+    }
+
+    function getVisibleElementBounds(element) {
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+
+        if (style.display === "none"
+            || style.visibility === "hidden"
+            || Number(style.opacity) <= 0.02
+            || rect.width <= 1
+            || rect.height <= 1
+            || rect.bottom <= 0
+            || rect.right <= 0
+            || rect.top >= window.innerHeight
+            || rect.left >= window.innerWidth) {
+            return null;
+        }
+
+        return { rect, style };
+    }
+
+    function isVisibleElement(element) {
+        return getVisibleElementBounds(element) !== null;
+    }
+
+    function hasBlockingOverlay() {
+        const blockers = document.querySelectorAll(
+            ".overlay.active, .custom-modal-backdrop, dialog[open], [aria-modal='true'], .settings-panel.open, .sidebar.open"
+        );
+
+        return Array.from(blockers).some(isVisibleElement);
+    }
+
+    function getObstacleWeight(element, style) {
+        const className = typeof element.className === "string" ? element.className.toLowerCase() : "";
+        const isControl = element.matches(
+            "button, a[href], input:not([type='hidden']), textarea, select, [role='button']"
+        );
+        const isMedia = element.matches("video, canvas, iframe");
+        const isHeading = element.matches("h1, h2, h3");
+        const isText = element.matches("p, li, pre, table");
+        const isOverlay = element.matches("[role='dialog'], [aria-modal='true'], dialog[open]")
+            || /modal|cookie|toast|consent|notification/.test(className);
+        const isFixed = style.position === "fixed" || style.position === "sticky";
+
+        let weight = 0.8;
+
+        if (isControl) weight = 4.5;
+        else if (isMedia) weight = 3;
+        else if (isHeading) weight = 1.7;
+        else if (isText) weight = 1.1;
+
+        if (isOverlay) weight = 8;
+        if (element.hasAttribute("data-pwa-avoid")) weight = 10;
+        if (isFixed) weight += 2;
+
+        if (element.tagName.toLowerCase() === "button" && element.disabled) weight = 1;
+
+        return weight;
+    }
+
+    function getOverlapScore(candidate, obstacles, bannerWidth, bannerHeight) {
+        const bannerArea = Math.max(1, bannerWidth * bannerHeight);
+        let score = candidate.preference * 0.01;
+
+        obstacles.forEach(obstacle => {
+            const rect = obstacle.rect;
+            const overlapWidth = Math.max(
+                0,
+                Math.min(candidate.left + bannerWidth, rect.right)
+                    - Math.max(candidate.left, rect.left)
+            );
+            const overlapHeight = Math.max(
+                0,
+                Math.min(candidate.top + bannerHeight, rect.bottom)
+                    - Math.max(candidate.top, rect.top)
+            );
+
+            if (!overlapWidth || !overlapHeight) return;
+
+            const overlapRatio = (overlapWidth * overlapHeight) / bannerArea;
+            score += overlapRatio * obstacle.weight;
+        });
+
+        return score;
+    }
+
+    function positionBanner() {
+        placementFrame = 0;
+
+        if (banner.hidden || !installAvailable || dismissed) return;
+
+        if (hasBlockingOverlay()) {
+            banner.classList.remove("is-visible");
+            banner.classList.add("is-suspended");
+            return;
+        }
+
+        banner.classList.remove("is-suspended");
+
+        const viewportWidth = document.documentElement.clientWidth;
+        const viewportHeight = window.visualViewport
+            ? window.visualViewport.height
+            : window.innerHeight;
+        const bannerWidth = Math.min(banner.offsetWidth, viewportWidth);
+        const bannerHeight = banner.offsetHeight;
+        const margin = viewportWidth <= 640 ? 12 : 18;
+        const right = Math.max(margin, viewportWidth - bannerWidth - margin);
+        const bottom = Math.max(margin, viewportHeight - bannerHeight - margin);
+        const center = Math.max(margin, (viewportWidth - bannerWidth) / 2);
+
+        const candidates = [
+            { position: "bottom-right", left: right, top: bottom, preference: 0 },
+            { position: "bottom-left", left: margin, top: bottom, preference: 1 },
+            { position: "top-right", left: right, top: margin, preference: 2 },
+            { position: "top-left", left: margin, top: margin, preference: 3 },
+            { position: "top-center", left: center, top: margin, preference: 4 },
+            { position: "bottom-center", left: center, top: bottom, preference: 5 }
+        ];
+
+        const obstacles = Array.from(document.querySelectorAll([
+            "button",
+            "a[href]",
+            "input:not([type='hidden'])",
+            "textarea",
+            "select",
+            "[role='button']",
+            "[role='dialog']",
+            "[aria-modal='true']",
+            "[data-pwa-avoid]",
+            "h1",
+            "h2",
+            "h3",
+            "p",
+            "li",
+            "pre",
+            "table",
+            "video",
+            "canvas",
+            "iframe",
+            ".cookie-banner",
+            ".cookie-notice",
+            ".cookie-consent",
+            ".toast",
+            ".toast-container",
+            ".search-shell",
+            ".search-box",
+            ".chat-window",
+            ".app-toolbar",
+            ".sidebar-toggle",
+            ".auth-top-right",
+            ".settings-panel.open",
+            ".sidebar.open"
+        ].join(",")))
+            .filter(element => element !== banner && !banner.contains(element))
+            .map(element => {
+                const bounds = getVisibleElementBounds(element);
+                if (!bounds) return null;
+
+                return {
+                    rect: bounds.rect,
+                    weight: getObstacleWeight(element, bounds.style)
+                };
+            })
+            .filter(Boolean);
+
+        let bestCandidate = candidates[0];
+        let bestScore = Infinity;
+
+        candidates.forEach(candidate => {
+            const score = getOverlapScore(candidate, obstacles, bannerWidth, bannerHeight);
+
+            if (score < bestScore) {
+                bestScore = score;
+                bestCandidate = candidate;
+            }
+        });
+
+        banner.dataset.position = bestCandidate.position;
+        banner.style.setProperty("--pwa-install-left", bestCandidate.left + "px");
+        banner.style.setProperty("--pwa-install-top", bestCandidate.top + "px");
+        banner.classList.add("is-visible");
+    }
+
+    function schedulePlacement() {
+        if (placementFrame || banner.hidden || !installAvailable || dismissed) return;
+
+        placementFrame = requestAnimationFrame(positionBanner);
+    }
+
+    function hideBanner() {
+        banner.classList.remove("is-visible", "is-suspended");
+
+        window.setTimeout(() => {
+            if (!banner.classList.contains("is-visible")) {
+                banner.hidden = true;
+            }
+        }, 420);
+    }
+
+    function dismissBanner() {
+        dismissed = true;
+
+        try {
+            sessionStorage.setItem(dismissedStorageKey, "true");
+        } catch {
+            dismissed = true;
+        }
+
+        hideBanner();
+    }
+
+    closeButton.addEventListener("click", dismissBanner);
+
+    window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+
+        if (isInstalled() || dismissed) return;
+
+        installAvailable = true;
+        window.clearTimeout(showTimer);
+
+        showTimer = window.setTimeout(() => {
+            if (!installAvailable || dismissed || isInstalled()) return;
+
+            banner.hidden = false;
+            schedulePlacement();
+        }, 650);
+    });
+
+    window.addEventListener("appinstalled", () => {
+        installAvailable = false;
+        dismissed = true;
+        window.clearTimeout(showTimer);
+        hideBanner();
+    });
+
+    window.addEventListener("resize", schedulePlacement, { passive: true });
+    window.addEventListener("orientationchange", schedulePlacement, { passive: true });
+    window.addEventListener("scroll", schedulePlacement, { passive: true, capture: true });
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", schedulePlacement, { passive: true });
+        window.visualViewport.addEventListener("scroll", schedulePlacement, { passive: true });
+    }
+
+    if ("ResizeObserver" in window) {
+        const resizeObserver = new ResizeObserver(schedulePlacement);
+        resizeObserver.observe(document.documentElement);
+    }
+
+    const mutationObserver = new MutationObserver(mutations => {
+        const pageChanged = mutations.some(mutation => {
+            const target = mutation.target.nodeType === 1
+                ? mutation.target
+                : mutation.target.parentElement;
+
+            return target && target !== banner && !banner.contains(target);
+        });
+
+        if (pageChanged) schedulePlacement();
+    });
+
+    mutationObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden", "open", "aria-modal"],
+        childList: true,
+        subtree: true
+    });
+})();
 
 /* ============================================================
    ACTIVE NAV MARK
