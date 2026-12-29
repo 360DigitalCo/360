@@ -1,0 +1,83 @@
+name: Promote 360 V4 to Latest
+
+on:
+  schedule:
+    - cron: "30 10 * * *"
+      timezone: "America/New_York"
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: promote-360-v4-release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.repository == '360DigitalCo/360' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait until the launch date
+        id: launch-window
+        shell: bash
+        run: |
+          target_date="2027-01-05"
+          today="$(TZ=America/New_York date +%F)"
+
+          if [[ "$today" < "$target_date" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "The 4.0 launch date has not arrived. No release changes made."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Promote V.4.0 and verify it is the latest stable release
+        if: steps.launch-window.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/V.4.0")"
+          release_id="$(jq -r '.id' <<< "$release_json")"
+          tag_name="$(jq -r '.tag_name' <<< "$release_json")"
+          is_draft="$(jq -r '.draft' <<< "$release_json")"
+
+          if [[ "$tag_name" != "V.4.0" || "$is_draft" != "false" ]]; then
+            echo "The V.4.0 release is missing or is still a draft. Aborting without changing it." >&2
+            exit 1
+          fi
+
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/$release_id" --input - <<'JSON'
+          {
+            "prerelease": false,
+            "make_latest": "true"
+          }
+          JSON
+
+          verified_release="$(gh api "repos/${GITHUB_REPOSITORY}/releases/$release_id")"
+          verified_tag="$(jq -r '.tag_name' <<< "$verified_release")"
+          verified_prerelease="$(jq -r '.prerelease' <<< "$verified_release")"
+
+          if [[ "$verified_tag" != "V.4.0" || "$verified_prerelease" != "false" ]]; then
+            echo "GitHub did not confirm V.4.0 as a stable release." >&2
+            exit 1
+          fi
+
+          latest_release_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.id')"
+
+          if [[ "$latest_release_id" != "$release_id" ]]; then
+            echo "V.4.0 is stable but GitHub does not report it as the latest release yet." >&2
+            exit 1
+          fi
+
+          echo "V.4.0 is verified as the latest stable release."
+
+      - name: Disable this one-time workflow after successful promotion
+        if: steps.launch-window.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/promote-360-v4-latest.yml/disable"
