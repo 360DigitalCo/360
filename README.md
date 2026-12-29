@@ -28,8 +28,8 @@ A privacy-focused browser and search platform that brings powerful tools into on
 </p>
 <p align="center"><img src="Screen%20Recording%202026-07-20%20120719.gif" alt="360 Demo" width="100%"></p>
 
-> Note
-><p align="center">This is a demo of 360 to show how it's main function works and it's minimally buggy. Please don't wrongly interpert anything about the >platform from this. We'll be fixing it soon.</p>
+> [!IMPORTANT]
+><p align="center">This is a demo of 360 to show how it's main function works and it's minimally buggy, as it is from earlier versions. A new GIF will come soon to show all our new features since 2.0.5!</p>
 >
 >
 >Our Reddit: https://www.reddit.com/r/360Search/
