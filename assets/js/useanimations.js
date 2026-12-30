@@ -213,6 +213,8 @@
     state.animation.playSegments([0, state.animation.totalFrames], true);
   }
 
+  const failedIds = new Set();
+
   async function mount(svg, owner, explicitHost){
     const key = owner || explicitHost || svg;
     if (!key) return;
@@ -222,7 +224,7 @@
     if (previous) dispose(key);
 
     const id = svg ? chooseIcon(svg, owner) : safeString(explicitHost && explicitHost.getAttribute('data-useanimations'));
-    if (!id || !/^[a-z0-9-]+$/.test(id)) return;
+    if (!id || !/^[a-z0-9-]+$/.test(id) || failedIds.has(id)) return;
 
     const interaction = getInteraction(svg || explicitHost, owner || explicitHost, id);
     const size = getSize(svg, owner || explicitHost);
@@ -317,6 +319,7 @@
       });
 
       animation.addEventListener('data_failed', () => {
+        failedIds.add(id);
         if (fallback) {
           fallback.classList.remove('ua-icon-fallback');
           wrapper.parentNode && wrapper.parentNode.insertBefore(fallback, wrapper);
@@ -325,6 +328,7 @@
         dispose(key);
       });
     } catch (error) {
+      failedIds.add(id);
       if (fallback) {
         fallback.classList.remove('ua-icon-fallback');
         wrapper.parentNode && wrapper.parentNode.insertBefore(fallback, wrapper);

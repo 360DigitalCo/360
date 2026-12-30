@@ -1954,9 +1954,10 @@ if (clickSound) {
 
 /* ============================================================
    PWA INSTALL
-   ============================================================ */
+============================================================ */
 (function initPwaInstallBanner() {
     const dismissedStorageKey = "360-pwa-install-dismissed";
+    const neverShowAgainStorageKey = "360-pwa-install-never-show-again";
     const legacyButtons = document.querySelectorAll("#installBtn");
 
     legacyButtons.forEach(button => button.remove());
@@ -1973,6 +1974,10 @@ if (clickSound) {
         <div class="pwa-install-banner__copy">
             <p class="pwa-install-banner__title">Get the 360 app</p>
             <p class="pwa-install-banner__description">Download the version for your device.</p>
+            <label class="pwa-install-banner__never">
+                <input class="pwa-install-banner__never-checkbox" type="checkbox">
+                <span>Do not show again</span>
+            </label>
         </div>
         <a class="pwa-install-banner__action" href="/download">
             Download <span class="pwa-install-banner__arrow" aria-hidden="true">→</span>
@@ -1984,17 +1989,27 @@ if (clickSound) {
     document.body.appendChild(banner);
 
     const closeButton = banner.querySelector(".pwa-install-banner__close");
+    const neverShowAgainCheckbox = banner.querySelector(".pwa-install-banner__never-checkbox");
 
     let installAvailable = false;
     let dismissed = false;
+    let neverShowAgain = false;
     let showTimer = null;
     let placementFrame = 0;
 
     try {
-        dismissed = sessionStorage.getItem(dismissedStorageKey) === "true";
+        neverShowAgain = localStorage.getItem(neverShowAgainStorageKey) === "true";
     } catch {
-        dismissed = false;
+        neverShowAgain = false;
     }
+
+    try {
+        dismissed = neverShowAgain || sessionStorage.getItem(dismissedStorageKey) === "true";
+    } catch {
+        dismissed = neverShowAgain;
+    }
+
+    neverShowAgainCheckbox.checked = neverShowAgain;
 
     function isInstalled() {
         const standalone = window.matchMedia
@@ -2215,6 +2230,20 @@ if (clickSound) {
     }
 
     closeButton.addEventListener("click", dismissBanner);
+
+    neverShowAgainCheckbox.addEventListener("change", () => {
+        if (!neverShowAgainCheckbox.checked) return;
+
+        neverShowAgain = true;
+
+        try {
+            localStorage.setItem(neverShowAgainStorageKey, "true");
+        } catch {
+            // The banner is still dismissed for this session if storage is unavailable.
+        }
+
+        dismissBanner();
+    });
 
     window.addEventListener("beforeinstallprompt", event => {
         event.preventDefault();
