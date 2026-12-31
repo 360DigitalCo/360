@@ -1383,11 +1383,11 @@ NOTE: Google CSE is no longer going to work well for 360 Search beginning Januar
   </style>
   <script src="assets/js/octicons.js"></script>
 <link rel="stylesheet" href="/assets/css/mobile-nav.css">
-<link rel="stylesheet" href="/assets/css/search-previews.css?v=1">
-<link rel="stylesheet" href="/assets/css/person-view.css?v=2">
+<link rel="stylesheet" href="/assets/css/search-previews.css?v=2">
+<link rel="stylesheet" href="/assets/css/person-view.css?v=3">
 <script src="/assets/js/person-view.js?v=1"></script>
-<link rel="stylesheet" href="/assets/css/movie-view.css?v=3">
-<script src="/assets/js/movie-view.js?v=3"></script>
+<link rel="stylesheet" href="/assets/css/movie-view.css?v=4">
+<script src="/assets/js/movie-view.js?v=4"></script>
   <style id="beta-standard-serp">
     #view-mode-toggle {
       display: flex !important;
@@ -2766,6 +2766,14 @@ NOTE: Google CSE is no longer going to work well for 360 Search beginning Januar
       <span style="font-size:14px;">Dark mode</span>
       <input type="checkbox" id="darkToggle" />
     </label>
+    <h3 style="margin-top:20px;">Search</h3>
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+      <span style="font-size:14px;">Google autocomplete</span>
+      <input type="checkbox" id="googleAutocompleteToggle" />
+    </label>
+    <p style="font-size:12px;line-height:1.45;opacity:.72;margin:6px 0 0;">
+      When enabled, Google may receive partial queries for its suggestions. 360 suggestions work either way.
+    </p>
     <h3 style="margin-top:20px;">Cursor</h3>
     <div class="settings-label">Style</div>
     <div class="cursor-options">
@@ -4547,14 +4555,37 @@ NOTE: Google CSE is no longer going to work well for 360 Search beginning Januar
 
     /* ─────────────────────────────────
        LIVE SUGGESTIONS
-       Mirror to GCSE with suppressObserver=true
-       so the observer doesn't fire on suggestion updates.
-       Use JSONP from Google Suggest as primary source.
+       360 suggestions are provided by the 360 autocomplete endpoint.
+       Mirroring partial queries to GCSE is optional and controlled
+       by the Google autocomplete setting.
     ───────────────────────────────── */
     let suggestTimeout   = null;
     let lastSuggestQuery = '';
     // Track whether input is currently focused
     let inputFocused = false;
+
+    const GOOGLE_AUTOCOMPLETE_KEY = '360_google_autocomplete_enabled';
+    const googleAutocompleteToggle = document.getElementById('googleAutocompleteToggle');
+    let googleAutocompleteEnabled = false;
+    try {
+      const savedGoogleAutocomplete = localStorage.getItem(GOOGLE_AUTOCOMPLETE_KEY);
+      if (savedGoogleAutocomplete !== null) {
+        googleAutocompleteEnabled = savedGoogleAutocomplete === 'true';
+      }
+    } catch (e) {}
+    if (googleAutocompleteToggle) {
+      googleAutocompleteToggle.checked = googleAutocompleteEnabled;
+      googleAutocompleteToggle.addEventListener('change', () => {
+        googleAutocompleteEnabled = googleAutocompleteToggle.checked;
+        try {
+          localStorage.setItem(GOOGLE_AUTOCOMPLETE_KEY, String(googleAutocompleteEnabled));
+        } catch (e) {}
+        if (!googleAutocompleteEnabled) {
+          const gcseInput = getGcseInput();
+          if (gcseInput) gcseInput.value = '';
+        }
+      });
+    }
 
     function fetchSuggestions(q) {
       if (!q.trim()) return;
@@ -4563,14 +4594,16 @@ NOTE: Google CSE is no longer going to work well for 360 Search beginning Januar
       if (navigator.doNotTrack === '1') return;
       lastSuggestQuery = q;
 
-      // Mirror to GCSE for its own autocomplete — suppress observer
-      const gcseInput = getGcseInput();
-      if (gcseInput) {
-        state.suppressObserver = true;
-        gcseInput.value = q;
-        gcseInput.dispatchEvent(new Event('input', { bubbles: true }));
-        gcseInput.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
-        setTimeout(() => { state.suppressObserver = false; }, 300);
+      // Only mirror partial queries to GCSE when Google autocomplete is enabled.
+      if (googleAutocompleteEnabled) {
+        const gcseInput = getGcseInput();
+        if (gcseInput) {
+          state.suppressObserver = true;
+          gcseInput.value = q;
+          gcseInput.dispatchEvent(new Event('input', { bubbles: true }));
+          gcseInput.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+          setTimeout(() => { state.suppressObserver = false; }, 300);
+        }
       }
 
       const reqToken = q;
@@ -7318,7 +7351,7 @@ NOTE: Google CSE is no longer going to work well for 360 Search beginning Januar
 
   })();
   </script>
-<script src="/assets/js/search-previews.js?v=1"></script>
+<script src="/assets/js/search-previews.js?v=2"></script>
 <script src="/assets/js/mobile-nav.js" defer></script> <!-- too lazy to write this comment on every file but please know that this script MUST be on every html page -->
 </body>
 </html>

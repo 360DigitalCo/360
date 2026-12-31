@@ -70,6 +70,116 @@
     #search-input::placeholder { color: var(--mut); }
     body.dark #search-input::placeholder { color: var(--mutd); }
 
+    /* Live recommended searches */
+    #suggestions-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      z-index: 200;
+      display: none;
+      max-height: min(420px, calc(100vh - 120px));
+      overflow-y: auto;
+      border: 1px solid var(--glass-border, var(--br));
+      border-radius: 18px;
+      background: var(--glass-light-high, rgba(255,255,255,.96));
+      backdrop-filter: var(--glass-blur, blur(16px));
+      -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+      box-shadow: var(--glass-shadow, 0 12px 32px rgba(0,0,0,.14));
+      animation: suggFadeIn .16s cubic-bezier(.22,.68,0,1.2);
+    }
+    body.dark #suggestions-dropdown {
+      background: var(--glass-dark-high, rgba(15,23,42,.96));
+      border-color: var(--glass-border-dk, rgba(255,255,255,.14));
+    }
+    #suggestions-dropdown.visible { display: block; }
+    @keyframes suggFadeIn {
+      from { opacity: 0; transform: translateY(-8px) scale(.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .suggestion-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 16px;
+      border: 0;
+      border-bottom: 1px solid rgba(148,163,184,.14);
+      background: transparent;
+      color: var(--txt);
+      text-align: left;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+      transform: none !important;
+      box-shadow: none !important;
+      transition: background .12s;
+    }
+    body.dark .suggestion-item {
+      color: var(--txtd);
+      border-bottom-color: rgba(255,255,255,.06);
+    }
+    .suggestion-item:last-child { border-bottom: 0; }
+    .suggestion-item:hover,
+    .suggestion-item.active { background: color-mix(in srgb, var(--a) 10%, transparent); }
+    body.dark .suggestion-item:hover,
+    body.dark .suggestion-item.active { background: color-mix(in srgb, var(--a) 15%, transparent); }
+    .suggestion-entity {
+      min-height: 58px;
+      gap: 10px;
+      padding: 8px 12px;
+    }
+    .suggestion-entity-image {
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      object-fit: cover;
+      border-radius: 7px;
+      background: rgba(148,163,184,.16);
+    }
+    .suggestion-entity-copy {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+      gap: 3px;
+    }
+    .suggestion-entity-title {
+      font-size: 14px;
+      line-height: 1.25;
+      font-weight: 600;
+    }
+    .suggestion-entity-description {
+      color: var(--mut);
+      font-size: 12px;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    body.dark .suggestion-entity-description { color: var(--mutd); }
+    .suggestion-entity .suggestion-arrow { display: none; }
+    .suggestion-icon {
+      display: flex;
+      flex-shrink: 0;
+      color: var(--mut);
+    }
+    body.dark .suggestion-icon { color: var(--mutd); }
+    .suggestion-text { flex: 1; min-width: 0; }
+    .suggestion-text em {
+      color: var(--a);
+      font-style: normal;
+      font-weight: 700;
+    }
+    .suggestion-arrow {
+      flex-shrink: 0;
+      color: var(--mut);
+      opacity: 0;
+      transition: opacity .12s;
+    }
+    .suggestion-item:hover .suggestion-arrow,
+    .suggestion-item.active .suggestion-arrow { opacity: 1; }
+
     /* Bob canvas — floats above the right edge of the search bar */
     #bob-canvas-wrap {
       display: none;
@@ -335,7 +445,8 @@
 <!-- Search bar with Bob canvas slot -->
 <div class="search-shell">
 <form action="search" id="search-form" method="GET" role="search">
-<input autocapitalize="off" autocomplete="off" autocorrect="off" id="search-input" name="q" placeholder="Search with 360..." spellcheck="false" type="text"/>
+<input autocapitalize="off" autocomplete="off" autocorrect="off" id="search-input" name="q" placeholder="Search with 360..." spellcheck="false" type="text" aria-autocomplete="list" aria-controls="suggestions-dropdown" aria-expanded="false"/>
+<div aria-label="Recommended searches" id="suggestions-dropdown" role="listbox"></div>
 <a aria-label="Search with your camera (AURA)" class="aura-lens-btn" href="/aura" title="Search with your camera"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg></a>
 <button aria-label="Search by voice" id="voice-search-btn" style="display:none;" title="Search by voice" type="button">
 <svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="16"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v1a7 7 0 0 1-14 0v-1"></path><line x1="12" x2="12" y1="18" y2="22"></line><line x1="8" x2="16" y1="22" y2="22"></line></svg>
@@ -379,6 +490,303 @@
 <script src="/assets/js/widgets.js"></script>
 <script src="/assets/js/cookie.js"></script>
 <script src="/assets/js/cursor.js"></script>
+<!-- ── RECOMMENDED SEARCHES ── -->
+<script>
+(function setupSearchSuggestions(){
+  const form = document.getElementById('search-form');
+  const input = document.getElementById('search-input');
+  const dropdown = document.getElementById('suggestions-dropdown');
+  if (!form || !input || !dropdown) return;
+
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXJhYmFzZSIsInJlZiI6Indpc3dmcGZzamlvd3RyZHlxcHh5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzMzg4OTcsImV4cCI6MjA4MzkxNDg5N30.z_4FtM2c8UwgrRlafPYjolQuod4IoHQats95XHio1zM";
+  const requestHeaders = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+  };
+
+  let suggestTimeout = null;
+  let requestController = null;
+  let requestNumber = 0;
+  let inputFocused = false;
+  let suggestions = [];
+  let activeIndex = -1;
+  let originalQuery = '';
+
+  const searchIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>';
+  const arrowIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>';
+
+  function hideSuggestions(){
+    dropdown.classList.remove('visible');
+    dropdown.replaceChildren();
+    input.setAttribute('aria-expanded', 'false');
+    activeIndex = -1;
+  }
+
+  function renderSuggestions(items, query, entities = []){
+    const confirmed = (Array.isArray(entities) ? entities : [])
+      .filter(entity => entity?.title && entity?.description && /^https:\/\/upload\.wikimedia\.org\//i.test(entity.thumbnail || ''));
+    const entityNames = new Set(confirmed.map(entity => entity.title.toLowerCase()));
+    const textItems = items.filter(value => !entityNames.has(value.toLowerCase()));
+    if (!inputFocused || (!textItems.length && !confirmed.length)) {
+      hideSuggestions();
+      return;
+    }
+
+    suggestions = [
+      ...confirmed.map(entity => entity.title),
+      ...textItems
+    ];
+    activeIndex = -1;
+    const fragment = document.createDocumentFragment();
+    const needle = query.toLowerCase();
+
+    confirmed.forEach(entity => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'suggestion-item suggestion-entity';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
+
+      const image = document.createElement('img');
+      image.className = 'suggestion-entity-image';
+      image.src = entity.thumbnail;
+      image.alt = '';
+      image.loading = 'eager';
+      image.referrerPolicy = 'no-referrer';
+      image.addEventListener('error', () => { image.style.visibility = 'hidden'; });
+
+      const copy = document.createElement('span');
+      copy.className = 'suggestion-entity-copy';
+
+      const title = document.createElement('span');
+      title.className = 'suggestion-entity-title';
+      title.textContent = entity.title;
+
+      const description = document.createElement('span');
+      description.className = 'suggestion-entity-description';
+      description.textContent = [entity.alias, entity.description]
+        .filter(value => value && value.toLowerCase() !== entity.title.toLowerCase())
+        .join(' — ');
+
+      copy.append(title, description);
+      item.append(image, copy);
+      item.addEventListener('mousedown', event => {
+        event.preventDefault();
+        input.value = entity.title;
+        hideSuggestions();
+        if (form.requestSubmit) form.requestSubmit();
+        else form.submit();
+      });
+      fragment.appendChild(item);
+    });
+
+    textItems.forEach(value => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'suggestion-item';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
+
+      const icon = document.createElement('span');
+      icon.className = 'suggestion-icon';
+      icon.innerHTML = searchIcon;
+
+      const label = document.createElement('span');
+      label.className = 'suggestion-text';
+
+      const lower = value.toLowerCase();
+      if (lower.startsWith(needle)) {
+        const prefix = document.createElement('em');
+        prefix.textContent = value.slice(0, query.length);
+        label.append(prefix, document.createTextNode(value.slice(query.length)));
+      } else {
+        label.textContent = value;
+      }
+
+      const arrow = document.createElement('span');
+      arrow.className = 'suggestion-arrow';
+      arrow.innerHTML = arrowIcon;
+
+      item.append(icon, label, arrow);
+      item.addEventListener('mousedown', event => {
+        event.preventDefault();
+        input.value = value;
+        hideSuggestions();
+        if (form.requestSubmit) form.requestSubmit();
+        else form.submit();
+      });
+      fragment.appendChild(item);
+    });
+
+    dropdown.replaceChildren(fragment);
+    dropdown.classList.add('visible');
+    input.setAttribute('aria-expanded', 'true');
+  }
+
+  async function fetchEntityPreviews(query, signal){
+    if (query.length < 3) return [];
+
+    const params = new URLSearchParams({
+      action: 'query',
+      generator: 'prefixsearch',
+      gpssearch: query,
+      gpsnamespace: '0',
+      gpslimit: '8',
+      prop: 'pageimages|pageterms|extracts|pageprops',
+      piprop: 'thumbnail',
+      pithumbsize: '96',
+      wbptterms: 'description',
+      exintro: '1',
+      explaintext: '1',
+      exsentences: '2',
+      format: 'json',
+      formatversion: '2',
+      origin: '*'
+    });
+
+    try {
+      const response = await fetch('https://en.wikipedia.org/w/api.php?' + params, { signal });
+      if (!response.ok) return [];
+      const data = await response.json();
+      const pages = Array.isArray(data?.query?.pages) ? data.query.pages : [];
+
+      return pages
+        .sort((a, b) => (a.index || 0) - (b.index || 0))
+        .filter(page =>
+          page?.title &&
+          page?.extract &&
+          page?.thumbnail?.source?.startsWith('https://upload.wikimedia.org/') &&
+          !Object.prototype.hasOwnProperty.call(page.pageprops || {}, 'disambiguation')
+        )
+        .slice(0, 4)
+        .map(page => {
+          const extract = (page.extract || '').replace(/\s+/g, ' ').trim();
+          const sentence = extract.match(/^.{35,180}?(?:[.!?](?=\s|$)|$)/);
+          const description = page.terms?.description?.[0] || sentence?.[0] || extract;
+          return {
+            title: page.title,
+            description: description.slice(0, 180),
+            thumbnail: page.thumbnail.source
+          };
+        });
+    } catch (error) {
+      if (error.name === 'AbortError') throw error;
+      return [];
+    }
+  }
+
+  async function fetchSuggestions(query){
+    if (!query.trim() || navigator.doNotTrack === '1') return;
+    const token = ++requestNumber;
+    requestController?.abort();
+    requestController = new AbortController();
+
+    try {
+      const response = await fetch(
+        `https://wiswfpfsjiowtrdyqpxy.supabase.co/functions/v1/autocomplete?q=${encodeURIComponent(query)}`,
+        { headers: requestHeaders, signal: requestController.signal }
+      );
+      if (!response.ok) throw new Error(`Autocomplete returned ${response.status}`);
+      const data = await response.json();
+      if (token !== requestNumber || !inputFocused || input.value.trim() !== query) return;
+
+      const items = (data?.suggestions || [])
+        .map(item => String(item?.text || item || '').trim())
+        .filter(Boolean)
+        .slice(0, 8);
+      const entitiesFromAutocomplete = Array.isArray(data?.entities) ? data.entities : [];
+      const usableEntities = entitiesFromAutocomplete.filter(entity =>
+        entity?.title &&
+        entity?.description &&
+        /^https:\/\/upload\.wikimedia\.org\//i.test(entity.thumbnail || '')
+      );
+
+      // The autocomplete function can return fewer than four entity cards
+      // when its Wikidata lookup has no usable thumbnails. Fill the remaining
+      // slots with one Wikipedia search request so the home dropdown still
+      // shows image-backed previews alongside regular suggestions.
+      let entities = usableEntities.slice(0, 4);
+      if (entities.length < 4) {
+        const fallbackEntities = await fetchEntityPreviews(query, requestController.signal);
+        const knownTitles = new Set(entities.map(entity => entity.title.toLowerCase()));
+        for (const entity of fallbackEntities) {
+          const key = entity.title.toLowerCase();
+          if (!knownTitles.has(key)) {
+            entities.push(entity);
+            knownTitles.add(key);
+          }
+          if (entities.length === 4) break;
+        }
+      }
+      if (token !== requestNumber || !inputFocused || input.value.trim() !== query) return;
+
+      renderSuggestions(items, query, entities);
+    } catch (error) {
+      if (error.name !== 'AbortError') hideSuggestions();
+    }
+  }
+
+  input.addEventListener('input', () => {
+    const query = input.value.trim();
+    originalQuery = input.value;
+    clearTimeout(suggestTimeout);
+    requestController?.abort();
+
+    if (!query) {
+      hideSuggestions();
+      return;
+    }
+
+    suggestTimeout = setTimeout(() => fetchSuggestions(query), 150);
+  });
+
+  input.addEventListener('focus', () => {
+    inputFocused = true;
+    const query = input.value.trim();
+    if (query) {
+      clearTimeout(suggestTimeout);
+      suggestTimeout = setTimeout(() => fetchSuggestions(query), 0);
+    }
+  });
+
+  input.addEventListener('blur', () => {
+    inputFocused = false;
+    setTimeout(() => {
+      if (!inputFocused) hideSuggestions();
+    }, 180);
+  });
+
+  input.addEventListener('keydown', event => {
+    const items = dropdown.querySelectorAll('.suggestion-item');
+    if (!dropdown.classList.contains('visible') || !items.length) {
+      if (event.key === 'Escape') hideSuggestions();
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      activeIndex = event.key === 'ArrowDown'
+        ? Math.min(activeIndex + 1, items.length - 1)
+        : Math.max(activeIndex - 1, -1);
+
+      items.forEach((item, index) => {
+        const active = index === activeIndex;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-selected', String(active));
+      });
+      input.value = activeIndex >= 0 ? suggestions[activeIndex] : originalQuery;
+    } else if (event.key === 'Escape') {
+      hideSuggestions();
+    }
+  });
+
+  document.addEventListener('click', event => {
+    if (!form.contains(event.target)) hideSuggestions();
+  });
+
+  form.addEventListener('submit', hideSuggestions);
+})();
+</script>
 <!-- ── VOICE SEARCH SCRIPT ── -->
 <script>
   (function setupVoiceSearch() {
