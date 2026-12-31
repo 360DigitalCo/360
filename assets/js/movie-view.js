@@ -50,8 +50,16 @@
 
   window.MovieView = {
     mount: function (o) {
+      // Give each request its own slot. If the knowledge panel is rerendered
+      // while Wikidata is loading, the detached slot prevents stale content
+      // from being appended into the newer panel.
+      var slot = document.createElement('div');
+      slot.className = 'mv-slot';
+      slot.setAttribute('data-movie-title', o.title);
+      o.host.appendChild(slot);
+
       load(o.title).then(function (m) {
-        if (!m || !o.isValid()) return;
+        if (!m || !o.isValid() || !slot.isConnected || !o.host.contains(slot)) return;
         if (!m.scores.length && !m.yt && !m.imdb) return;
         var tq = encodeURIComponent(o.title + ' official trailer');
         var meta = [m.year, m.runtime ? m.runtime + ' min' : ''].filter(Boolean).join(' · ');
@@ -62,8 +70,8 @@
           (m.yt ? '' : '<a class="mv-link" href="https://www.youtube.com/results?search_query=' + tq + '" target="_blank" rel="noopener noreferrer">Find official trailer</a>') +
           (m.imdb ? '<a class="mv-link" href="https://www.imdb.com/title/' + esc(m.imdb) + '/" target="_blank" rel="noopener noreferrer">View on IMDb</a>' : '') +
           '</div>';
-        o.host.insertAdjacentHTML('beforeend', html);
-        var b = o.host.querySelector('.mv-play');
+        slot.innerHTML = html;
+        var b = slot.querySelector('.mv-play');
         if (b) b.addEventListener('click', function () {
           var w = b.parentNode;
           w.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(b.dataset.yt) + '?autoplay=1&rel=0" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
