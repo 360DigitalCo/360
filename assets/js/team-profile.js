@@ -47,8 +47,9 @@
     const adminBadge = profile.role === 'admin'
       ? '<span class="team-badge team-badge--admin">Admin</span>'
       : '';
-    const profileTag = profile.tag
-      ? '<span class="team-badge team-badge--tag">' + escapeHtml(profile.tag) + '</span>'
+    const tagText = String(profile.tag || '').trim();
+    const profileTag = tagText && tagText.toLowerCase() !== 'unknown'
+      ? '<span class="team-badge team-badge--tag">' + escapeHtml(tagText) + '</span>'
       : '';
     const email = String(profile.email || '').trim();
     const bio = String(profile.bio || '');

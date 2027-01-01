@@ -1,5 +1,5 @@
 <!-- ===============================
-  SEARCH.HTML V.3.6.2 CUSTOM SEARCH
+  SEARCH.HTML V.4.0 EXTREME METASEARCH!!!
 ================================ -->
 
 <!--================================
@@ -13,16 +13,16 @@ SPDX-License-Identifier: Apache-2.0!
                                                  MODIFIER NOTES (Notes from the contributors of this file):
 - This program scrapes GCSE results and styles them into our custom result cards
 - This program uses You.com's Search API and a local crawled index (with vector-embedding + PageRank-style ranking) as additional real web results
-- This program uses SERPAPI's for shopping
+- This program uses SERPAPI's for shopping and providers such as Brave, Bing, Yandex, DuckDuckGo and Google
 - This program uses public API's and scrapes public news sites for news
 - This program is not GCSE or DDG in disguise, rather a meta search engine. Read more: https://en.wikipedia.org/wiki/Metasearch_engine
 - This program does not create a digital footprint profile for marketed ads. Everything backend related is either for account storage or profile/sign in related.
 - This program aims to comply with all TOS's for code used, and we do not intend to misuse/illegally use code. 
 Before taking an action to legal matter, please reach out to us at admin@360-search.com and we will respectfully remove anything strike-worthy.
 - This program uses cached data for speed! It is instantly deleted!
-- This program uses Google Tag Manager for page analytics. We only measure page visits! There are no other scopes.
-THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S TO CREATE A FUNCTIONING METASEARCH ENGINE AND GOOGLE'S CSE PERFORMS BEST IN THE 
- - FRONTEND.
+- THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S TO CREATE A FUNCTIONING METASEARCH ENGINE AND GOOGLE'S CSE PERFORMS BEST IN THE 
+FRONTEND.
+NOTE: Google CSE is no longer going to work well for 360 Search beginning January 1, 2027 so it will be removed.
 ============================================================================================================================================================= !-->
 
 <!DOCTYPE html>
@@ -46,6 +46,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
   <link rel="stylesheet" href="/assets/css/cursor.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/assets/js/360-settings.js"></script>
+  <script src="/assets/js/search-request-privacy.js?v=2"></script>
 
   <style>
     /* ══════════════════════════════════════════
@@ -261,7 +262,8 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
       border-radius: 18px;
       box-shadow: var(--glass-shadow), var(--glass-inset);
       z-index: 200;
-      overflow: hidden;
+      max-height: min(440px, calc(100vh - 110px));
+      overflow-y: auto;
       display: none;
       animation: suggFadeIn 0.16s cubic-bezier(.22,.68,0,1.2);
     }
@@ -291,6 +293,41 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     .suggestion-item:last-child { border-bottom: none; }
     .suggestion-item:hover, .suggestion-item.active { background: rgba(59,130,246,0.10); }
     body.dark .suggestion-item:hover, body.dark .suggestion-item.active { background: rgba(59,130,246,0.15); }
+    .suggestion-entity {
+      min-height: 58px;
+      gap: 10px;
+      padding: 8px 12px;
+    }
+    .suggestion-entity-image {
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      object-fit: cover;
+      border-radius: 7px;
+      background: rgba(148,163,184,.16);
+    }
+    .suggestion-entity-copy {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+      gap: 3px;
+    }
+    .suggestion-entity-title {
+      font-size: 14px;
+      line-height: 1.25;
+      font-weight: 600;
+    }
+    .suggestion-entity-description {
+      color: var(--mut);
+      font-size: 12px;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    body.dark .suggestion-entity-description { color: var(--mutd); }
+    .suggestion-entity .suggestion-arrow { display: none; }
 
     .suggestion-icon {
       flex-shrink: 0;
@@ -1346,10 +1383,11 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
   </style>
   <script src="assets/js/octicons.js"></script>
 <link rel="stylesheet" href="/assets/css/mobile-nav.css">
-<link rel="stylesheet" href="/assets/css/person-view.css?v=1">
+<link rel="stylesheet" href="/assets/css/search-previews.css?v=2">
+<link rel="stylesheet" href="/assets/css/person-view.css?v=3">
 <script src="/assets/js/person-view.js?v=1"></script>
-<link rel="stylesheet" href="/assets/css/movie-view.css?v=1">
-<script src="/assets/js/movie-view.js?v=1"></script>
+<link rel="stylesheet" href="/assets/css/movie-view.css?v=4">
+<script src="/assets/js/movie-view.js?v=4"></script>
   <style id="beta-standard-serp">
     #view-mode-toggle {
       display: flex !important;
@@ -2651,6 +2689,58 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     }
   </style>
 
+<style id="beta-search-result-legibility">
+    #knowledge-panel {
+      background: color-mix(in srgb, var(--glass-light-mid) 82%, #c2c9d4 18%) !important;
+      border-color: color-mix(in srgb, var(--glass-border) 80%, #737d8e 20%) !important;
+    }
+    body.dark #knowledge-panel {
+      background: color-mix(in srgb, var(--glass-dark-mid) 84%, #000 16%) !important;
+      border-color: color-mix(in srgb, var(--glass-border-dk) 82%, #000 18%) !important;
+    }
+    body:not(.classic-results) #custom-results-area .result-card,
+    body:not(.classic-results) #custom-results-area .web-result {
+      background: color-mix(in srgb, var(--glass-light-mid) 82%, #c2c9d4 18%) !important;
+    }
+    body.dark:not(.classic-results) #custom-results-area .result-card,
+    body.dark:not(.classic-results) #custom-results-area .web-result {
+      background: color-mix(in srgb, var(--glass-dark-mid) 84%, #000 16%) !important;
+    }
+    body.classic-results #custom-results-area .web-result,
+    body.classic-results #custom-results-area .news-result,
+    body.classic-results #custom-results-area .forum-result {
+      background: color-mix(in srgb, var(--glass-light-mid) 89%, #c2c9d4 11%) !important;
+      border-radius: 10px !important;
+      padding-left: 12px !important;
+      padding-right: 12px !important;
+      margin-bottom: 5px !important;
+    }
+    body.dark.classic-results #custom-results-area .web-result,
+    body.dark.classic-results #custom-results-area .news-result,
+    body.dark.classic-results #custom-results-area .forum-result {
+      background: color-mix(in srgb, var(--glass-dark-mid) 85%, #000 15%) !important;
+    }
+    #instant-answer-preview .ia-card {
+      background: color-mix(in srgb, var(--glass-light-mid) 82%, #c2c9d4 18%) !important;
+    }
+    body.dark #instant-answer-preview .ia-card {
+      background: color-mix(in srgb, var(--glass-dark-mid) 84%, #000 16%) !important;
+    }
+    #classic-person-extras .kp-person-section {
+      background: color-mix(in srgb, var(--glass-light-mid) 82%, #c2c9d4 18%) !important;
+    }
+    body.dark #classic-person-extras .kp-person-section {
+      background: color-mix(in srgb, var(--glass-dark-mid) 84%, #000 16%) !important;
+    }
+  
+    body.has-custom-bg .search-results-page {
+      background-image: linear-gradient(rgba(12, 18, 30, .14), rgba(12, 18, 30, .14));
+    }
+    body.dark.has-custom-bg .search-results-page {
+      background-image: linear-gradient(rgba(0, 0, 0, .22), rgba(0, 0, 0, .22));
+    }
+</style>
+
 </head>
 <body>
   <div class="cursor-dot"></div>
@@ -2676,6 +2766,14 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
       <span style="font-size:14px;">Dark mode</span>
       <input type="checkbox" id="darkToggle" />
     </label>
+    <h3 style="margin-top:20px;">Search</h3>
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+      <span style="font-size:14px;">Google autocomplete</span>
+      <input type="checkbox" id="googleAutocompleteToggle" />
+    </label>
+    <p style="font-size:12px;line-height:1.45;opacity:.72;margin:6px 0 0;">
+      When enabled, Google may receive partial queries for its suggestions. 360 suggestions work either way.
+    </p>
     <h3 style="margin-top:20px;">Cursor</h3>
     <div class="settings-label">Style</div>
     <div class="cursor-options">
@@ -2763,10 +2861,10 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
             placeholder="Search the web…"
             aria-label="Search"
           />
-          <button id="custom-clear-btn" aria-label="Clear search" title="Clear">
+          <button id="custom-clear-btn" aria-label="Clear search" title="Clear" data-useanimations="search-to-x" data-useanimations-interaction="click-toggle" data-useanimations-state="end">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
-          <button id="voice-search-btn" aria-label="Search by voice" title="Search by voice" style="display:none;">
+          <button id="voice-search-btn" aria-label="Search by voice" title="Search by voice" style="display:none;" data-useanimations="microphone" data-useanimations-interaction="click-replay" data-useanimations-reset="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
           </button>
           <button id="custom-search-btn">Search</button>
@@ -2852,6 +2950,8 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
       </label>
       <span class="tools-note">Recency is best-effort — applied as a date filter on the underlying search, not a guaranteed chronological sort.</span>
     </div>
+
+    <section id="instant-answer-preview" aria-live="polite" aria-hidden="true" aria-label="Instant answer preview"></section>
 
     <div class="results-layout">
       <aside id="knowledge-panel"></aside>
@@ -2990,6 +3090,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     const sb360 = (typeof supabaseClient !== 'undefined' && supabaseClient)
       ? supabaseClient
       : supabase.createClient('https://wiswfpfsjiowtrdyqpxy.supabase.co', SUPABASE_ANON_KEY);
+    const settingsReadyPromise = window.settings360Ready || Settings360.init(sb360);
 
     /* ─────────────────────────────────
        ELEMENT REFS
@@ -3009,7 +3110,8 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     const resultsLayout = document.querySelector('.results-layout');
     function syncKnowledgePanelLayout() {
       if (!resultsLayout || !knowledgePanel) return;
-      const hasPanelContent = knowledgePanel.classList.contains('active') && knowledgePanel.childElementCount > 0;
+      const fullPreviewActive = document.body.classList.contains('pv-active') || document.body.classList.contains('mv-active');
+      const hasPanelContent = !fullPreviewActive && knowledgePanel.classList.contains('active') && knowledgePanel.childElementCount > 0;
       resultsLayout.classList.toggle('no-kp-layout', !hasPanelContent);
     }
     if (resultsLayout && knowledgePanel && typeof MutationObserver !== 'undefined') {
@@ -3023,6 +3125,9 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     const personViewHost = document.createElement('div');
     personViewHost.id = 'person-view';
     if (resultsLayout && resultsLayout.parentNode) resultsLayout.parentNode.insertBefore(personViewHost, resultsLayout);
+    const movieViewHost = document.createElement('div');
+    movieViewHost.id = 'movie-view';
+    if (resultsLayout && resultsLayout.parentNode) resultsLayout.parentNode.insertBefore(movieViewHost, resultsLayout);
     const classicPersonExtras = document.createElement('div');
     classicPersonExtras.id = 'classic-person-extras';
     classicPersonExtras.setAttribute('aria-live', 'polite');
@@ -3032,6 +3137,8 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
 
     function syncClassicPersonSections() {
       if (window.PersonView) PersonView.sync(state.tab);
+      if (window.MovieView) MovieView.sync(state.tab);
+      syncKnowledgePanelLayout();
       if (!classicPersonExtras || !knowledgePanel) return;
       const extra = knowledgePanel.querySelector('#kp-person-extra');
       const gallery = document.getElementById('kp-gallery-section');
@@ -3436,12 +3543,18 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     }
 
     async function fetchWikidataFacts(title, token) {
+      const empty = { facts: [], isMovie: false, claims: {}, labels: {} };
       try {
         const entRes = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&sites=enwiki&titles=${encodeURIComponent(title)}&props=claims&languages=en&format=json&origin=*`);
-        if (!entRes.ok || token !== kpToken) return [];
+        if (!entRes.ok || token !== kpToken) return empty;
         const entData = await entRes.json();
         const entity = Object.values(entData.entities || {})[0];
-        if (!entity || !entity.claims || entity.id === undefined) return [];
+        if (!entity || !entity.claims || entity.id === undefined) return empty;
+
+        const claims = entity.claims;
+        const movieTypes = new Set(['Q11424', 'Q24862', 'Q202866', 'Q5398426', 'Q21191270', 'Q506240']);
+        const instanceIds = (claims.P31 || []).map(claim => claim?.mainsnak?.datavalue?.value?.id).filter(Boolean);
+        const isMovie = instanceIds.some(id => movieTypes.has(id));
 
         const rawFacts = [];
         for (const [pid, label] of Object.entries(WIKIDATA_PROPS)) {
@@ -3449,10 +3562,14 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
           if (dv) rawFacts.push({ pid, label, dv });
           if (rawFacts.length >= 14) break; // keep the useful facts without overwhelming the panel
         }
-        if (!rawFacts.length) return [];
-
         const qids = new Set();
         rawFacts.forEach(f => { if (f.dv.type === 'wikibase-entityid') qids.add(f.dv.value.id); });
+        ['P31', 'P57', 'P161', 'P136', 'P495', 'P272', 'P58', 'P162'].forEach(pid => {
+          (claims[pid] || []).slice(0, pid === 'P161' ? 8 : 5).forEach(claim => {
+            const id = claim?.mainsnak?.datavalue?.value?.id;
+            if (id) qids.add(id);
+          });
+        });
 
         let labelMap = {};
         if (qids.size) {
@@ -3491,8 +3608,8 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
           if (age > 0 && age < 130) facts.splice(1, 0, { label: 'Age', value: `${age} years` });
         }
 
-        return facts;
-      } catch (e) { return []; }
+        return { facts, isMovie, claims, labels: labelMap };
+      } catch (e) { return empty; }
     }
 
 
@@ -3718,6 +3835,9 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     async function loadKnowledgePanel(q) {
       const myToken = ++kpToken; // guards against a slow earlier request clobbering a newer one
       if (window.PersonView) PersonView.clear();
+      if (window.MovieView) MovieView.clear();
+      knowledgePanel.classList.remove("active");
+      knowledgePanel.replaceChildren();
       classicPersonExtras.replaceChildren();
       classicPersonExtras.classList.remove('visible');
       if (!q?.trim()) { knowledgePanel.classList.remove('active'); knowledgePanel.innerHTML = ''; return; }
@@ -3802,15 +3922,8 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
         return;
       }
 
-      knowledgePanel.classList.add('active');
-      knowledgePanel.innerHTML = `
-        <div class="kp-skel-img"></div>
-        <div class="kp-skel-line" style="width:70%"></div>
-        <div class="kp-skel-line" style="width:40%"></div>
-        <div class="kp-skel-line"></div>
-        <div class="kp-skel-line"></div>
-        <div class="kp-skel-line" style="width:55%"></div>
-      `;
+      // Keep the panel hidden until the entity type is known. Movies mount
+      // their own stable loading state; non-movie panels render after lookup.
 
       try {
         // Wikipedia's summary endpoint needs an EXACT page title — most real
@@ -3821,7 +3934,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
         const searchData = searchRes.ok ? await searchRes.json() : {};
         const bestTitle = searchData?.query?.search?.[0]?.title;
 
-        const factsPromise = bestTitle ? fetchWikidataFacts(bestTitle, myToken) : Promise.resolve([]);
+        const factsPromise = bestTitle ? fetchWikidataFacts(bestTitle, myToken) : Promise.resolve({ facts: [], isMovie: false, claims: {}, labels: {} });
         const [wikiRes, ddgRes] = await Promise.all([
           bestTitle
             ? fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(bestTitle)}`)
@@ -3843,36 +3956,59 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
           .map(x => x.Text || x.Topics?.[0]?.Text)
           .filter(Boolean)
           .slice(0, 5);
-        // Render the summary as soon as the primary sources return. Wikidata
-        // facts load in parallel and are appended afterward so a slow label
-        // lookup cannot hold the entire knowledge panel hostage.
-        if (!title && !desc && !related.length) {
-          const fallbackFacts = await factsPromise;
-          if (myToken !== kpToken) return;
-          if (!fallbackFacts.length) {
-            knowledgePanel.classList.remove('active');
-            knowledgePanel.innerHTML = '';
-            return;
-          }
-        }
+        const factsResult = await factsPromise;
+        if (myToken !== kpToken) return;
 
-        // Confidence gate: Wikipedia's search is fuzzy and always returns
-        // SOME top hit, even for queries with no real match — only trust
-        // it if the returned title actually shares vocabulary with what
-        // was searched. Wikidata facts (keyed off the same bestTitle) are
-        // gated by the same check since they'd be equally wrong.
+        const facts = factsResult?.facts || [];
+        const personFactLabels = new Set(['Born', 'Died', 'Born in', 'Citizenship', 'Occupation', 'Spouse', 'Employer', 'Education', 'Awards', 'Age']);
+        const isPerson = facts.some(f => personFactLabels.has(f.label));
+        const movieDescription = /film|movie|motion picture|miniseries|television series|TV series/i.test(wiki.description || '');
+        const hasMovieClaims = Boolean(factsResult?.claims?.P57?.length || factsResult?.claims?.P161?.length || factsResult?.claims?.P2047?.length);
+        const isMovie = Boolean(factsResult?.isMovie || (movieDescription && hasMovieClaims));
+
         if (title && !kpTitleRelevant(q, title)) {
           knowledgePanel.classList.remove('active');
-          knowledgePanel.innerHTML = '';
+          knowledgePanel.replaceChildren();
           return;
         }
 
+        if (!title && !desc && !related.length && !facts.length && !isMovie) {
+          knowledgePanel.classList.remove('active');
+          knowledgePanel.replaceChildren();
+          return;
+        }
+
+        // Mount confirmed movies directly instead of flashing the generic
+        // knowledge panel before switching to the full movie layout.
+        if (!isPerson && isMovie && bestTitle && window.MovieView) {
+          knowledgePanel.classList.add('active');
+          knowledgePanel.replaceChildren();
+          await MovieView.mount({
+            host: movieViewHost,
+            panelHost: knowledgePanel,
+            title: bestTitle,
+            wiki,
+            claims: factsResult.claims,
+            labels: factsResult.labels,
+            isMovie: true,
+            isValid: () => myToken === kpToken,
+            getTab: () => state.tab,
+            onChange: syncKnowledgePanelLayout
+          });
+          return;
+        }
+
+        const factsMarkup = facts.length
+          ? `<div class="kp-facts">${facts.map(f => `<div class="kp-fact-row"><div class="kp-fact-label">${escHtml(f.label)}</div><div class="kp-fact-value">${f.isUrl ? `<a href="${escHtml(f.value)}" target="_blank" rel="noopener noreferrer" style="color:var(--a);text-decoration:none;">${escHtml(f.value.replace('https://', '').replace('http://', ''))}</a>` : escHtml(f.value)}</div></div>`).join('')}</div>`
+          : '';
+
+        knowledgePanel.classList.add('active');
         knowledgePanel.innerHTML = `
           ${img ? `<img class="kp-image" src="${escHtml(img)}" alt="${escHtml(title || q)}" loading="lazy">` : ''}
           <div class="kp-title">${escHtml(title || q)}</div>
           <div class="kp-subtext">From Wikipedia &amp; DuckDuckGo</div>
           ${desc ? `<div class="kp-desc">${escHtml(desc)}</div>` : ''}
-          <div id="kp-facts-slot"></div>
+          ${factsMarkup}
           ${source ? `<a class="kp-source" href="${escHtml(source)}" target="_blank" rel="noopener noreferrer">Read more →</a>` : ''}
           ${related.length ? `
             <div class="kp-related-label">People also search for</div>
@@ -3884,38 +4020,27 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
         knowledgePanel.querySelectorAll('.kp-pill').forEach(btn => {
           btn.addEventListener('click', () => { hideSuggestions(); doSearch(btn.dataset.q); });
         });
-        factsPromise.then(facts => {
-          if (myToken !== kpToken || !knowledgePanel.classList.contains('active')) return;
-          const factSlot = knowledgePanel.querySelector('#kp-facts-slot');
-          if (factSlot && facts.length) {
-            factSlot.outerHTML = `<div class="kp-facts">${facts.map(f => `<div class="kp-fact-row"><div class="kp-fact-label">${escHtml(f.label)}</div><div class="kp-fact-value">${f.isUrl ? `<a href="${escHtml(f.value)}" target="_blank" rel="noopener noreferrer" style="color:var(--a);text-decoration:none;">${escHtml(f.value.replace(/^https?:\/\//,''))}</a>` : escHtml(f.value)}</div></div>`).join('')}</div>`;
-          }
-          const personFactLabels = new Set(['Born', 'Died', 'Born in', 'Citizenship', 'Occupation', 'Spouse', 'Employer', 'Education', 'Awards', 'Age']);
-          const isPerson = facts.some(f => personFactLabels.has(f.label));
-          if (isPerson && bestTitle && window.PersonView) {
-            PersonView.mount({
-              host: personViewHost, title: bestTitle, wiki, q,
-              isValid: () => myToken === kpToken,
-              getTab: () => state.tab,
-              fetchStories: t => fetchPersonLatestStories(t, myToken),
-              fetchSocial: (t, h) => fetchPersonSocialResults(t, myToken, h),
-              search: name => { hideSuggestions(); doSearch(name); }
-            });
-          }
-          if (!isPerson && bestTitle && window.MovieView && /film|movie|miniseries|television series|TV series/i.test(wiki.description || '') && !knowledgePanel.querySelector('.mv-card')) {
-            MovieView.mount({ host: knowledgePanel, title: bestTitle, isValid: () => myToken === kpToken });
-          }
-          if (isPerson && bestTitle && !knowledgePanel.querySelector('#kp-person-extra')) {
-            knowledgePanel.insertAdjacentHTML('beforeend', `<div class="kp-person-extra" id="kp-person-extra">
-              <section class="kp-person-section" id="kp-gallery-section"><div class="kp-related-label">Photo gallery</div><div class="kp-gallery" id="kp-person-gallery"><div class="kp-gallery-skeleton"></div><div class="kp-gallery-skeleton"></div><div class="kp-gallery-skeleton"></div><div class="kp-gallery-skeleton"></div></div></section>
-              <section class="kp-person-section" id="kp-social-section" style="display:none"><div class="kp-related-label">Social profiles</div><div class="kp-social-links" id="kp-social-links"></div></section>
-              <section class="kp-person-section" id="kp-social-results-section"><div class="kp-related-label">Latest social posts</div><div class="kp-stories" id="kp-social-results"><div class="kp-story-skeleton"></div><div class="kp-story-skeleton"></div><div class="kp-story-skeleton"></div></div></section>
-              <section class="kp-person-section" id="kp-stories-section"><div class="kp-related-label">Top stories</div><div class="kp-stories" id="kp-top-stories"><div class="kp-story-loading">Looking for recent coverage…</div></div></section>
-            </div>`);
-            syncClassicPersonSections();
-            loadPersonPanelExtras(bestTitle, myToken);
-          }
-        }).catch(() => {});
+
+        if (isPerson && bestTitle && window.PersonView) {
+          PersonView.mount({
+            host: personViewHost, title: bestTitle, wiki, q,
+            isValid: () => myToken === kpToken,
+            getTab: () => state.tab,
+            fetchStories: t => fetchPersonLatestStories(t, myToken),
+            fetchSocial: (t, h) => fetchPersonSocialResults(t, myToken, h),
+            search: name => { hideSuggestions(); doSearch(name); }
+          });
+        }
+        if (isPerson && bestTitle && !knowledgePanel.querySelector('#kp-person-extra')) {
+          knowledgePanel.insertAdjacentHTML('beforeend', `<div class="kp-person-extra" id="kp-person-extra">
+            <section class="kp-person-section" id="kp-gallery-section"><div class="kp-related-label">Photo gallery</div><div class="kp-gallery" id="kp-person-gallery"><div class="kp-gallery-skeleton"></div><div class="kp-gallery-skeleton"></div><div class="kp-gallery-skeleton"></div><div class="kp-gallery-skeleton"></div></div></section>
+            <section class="kp-person-section" id="kp-social-section" style="display:none"><div class="kp-related-label">Social profiles</div><div class="kp-social-links" id="kp-social-links"></div></section>
+            <section class="kp-person-section" id="kp-social-results-section"><div class="kp-related-label">Latest social posts</div><div class="kp-stories" id="kp-social-results"><div class="kp-story-skeleton"></div><div class="kp-story-skeleton"></div><div class="kp-story-skeleton"></div></div></section>
+            <section class="kp-person-section" id="kp-stories-section"><div class="kp-related-label">Top stories</div><div class="kp-stories" id="kp-top-stories"><div class="kp-story-loading">Looking for recent coverage…</div></div></section>
+          </div>`);
+          syncClassicPersonSections();
+          loadPersonPanelExtras(bestTitle, myToken);
+        }
       } catch (e) {
         if (myToken !== kpToken) return;
         knowledgePanel.classList.remove('active');
@@ -4430,14 +4555,37 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
 
     /* ─────────────────────────────────
        LIVE SUGGESTIONS
-       Mirror to GCSE with suppressObserver=true
-       so the observer doesn't fire on suggestion updates.
-       Use JSONP from Google Suggest as primary source.
+       360 suggestions are provided by the 360 autocomplete endpoint.
+       Mirroring partial queries to GCSE is optional and controlled
+       by the Google autocomplete setting.
     ───────────────────────────────── */
     let suggestTimeout   = null;
     let lastSuggestQuery = '';
     // Track whether input is currently focused
     let inputFocused = false;
+
+    const GOOGLE_AUTOCOMPLETE_KEY = '360_google_autocomplete_enabled';
+    const googleAutocompleteToggle = document.getElementById('googleAutocompleteToggle');
+    let googleAutocompleteEnabled = false;
+    try {
+      const savedGoogleAutocomplete = localStorage.getItem(GOOGLE_AUTOCOMPLETE_KEY);
+      if (savedGoogleAutocomplete !== null) {
+        googleAutocompleteEnabled = savedGoogleAutocomplete === 'true';
+      }
+    } catch (e) {}
+    if (googleAutocompleteToggle) {
+      googleAutocompleteToggle.checked = googleAutocompleteEnabled;
+      googleAutocompleteToggle.addEventListener('change', () => {
+        googleAutocompleteEnabled = googleAutocompleteToggle.checked;
+        try {
+          localStorage.setItem(GOOGLE_AUTOCOMPLETE_KEY, String(googleAutocompleteEnabled));
+        } catch (e) {}
+        if (!googleAutocompleteEnabled) {
+          const gcseInput = getGcseInput();
+          if (gcseInput) gcseInput.value = '';
+        }
+      });
+    }
 
     function fetchSuggestions(q) {
       if (!q.trim()) return;
@@ -4446,14 +4594,16 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
       if (navigator.doNotTrack === '1') return;
       lastSuggestQuery = q;
 
-      // Mirror to GCSE for its own autocomplete — suppress observer
-      const gcseInput = getGcseInput();
-      if (gcseInput) {
-        state.suppressObserver = true;
-        gcseInput.value = q;
-        gcseInput.dispatchEvent(new Event('input', { bubbles: true }));
-        gcseInput.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
-        setTimeout(() => { state.suppressObserver = false; }, 300);
+      // Only mirror partial queries to GCSE when Google autocomplete is enabled.
+      if (googleAutocompleteEnabled) {
+        const gcseInput = getGcseInput();
+        if (gcseInput) {
+          state.suppressObserver = true;
+          gcseInput.value = q;
+          gcseInput.dispatchEvent(new Event('input', { bubbles: true }));
+          gcseInput.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+          setTimeout(() => { state.suppressObserver = false; }, 300);
+        }
       }
 
       const reqToken = q;
@@ -4467,39 +4617,62 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
           if (reqToken !== lastSuggestQuery) return;
           if (!inputFocused) return;
           const suggs = (data?.suggestions || []).slice(0, 8).map(s => s.text || s);
-          showSuggestions(suggs, q);
+          showSuggestions(suggs, q, data?.entities || []);
         })
         .catch(() => { /* suggestions are best-effort — fail silently */ });
     }
 
-    function showSuggestions(items, query) {
-      if (!items || !items.length || !inputFocused) { hideSuggestions(); return; }
+    function showSuggestions(items, query, entities = []) {
+      const confirmed = (Array.isArray(entities) ? entities : [])
+        .filter(entity => entity?.title && entity?.description && /^https:\/\/upload\.wikimedia\.org\//i.test(entity.thumbnail || ''));
+      if ((!items.length && !confirmed.length) || !inputFocused) { hideSuggestions(); return; }
 
-      state.suggestList = items;
+      state.suggestList = [
+        ...confirmed.map(entity => entity.title),
+        ...items
+      ];
       state.suggestIdx = -1;
       state.suggestOpen = true;
 
       const q = query.toLowerCase();
-      dropdown.innerHTML = items.map((s, i) => {
+      const entityRows = confirmed.map((entity, i) => {
+        const subtitle = [entity.alias, entity.description]
+          .filter(value => value && value.toLowerCase() !== entity.title.toLowerCase())
+          .join(' — ');
+        return '<div class="suggestion-item suggestion-entity" data-idx="' + i + '" data-val="' + escHtml(entity.title) + '">' +
+          '<img class="suggestion-entity-image" src="' + escHtml(entity.thumbnail) + '" alt="" loading="eager" referrerpolicy="no-referrer">' +
+          '<span class="suggestion-entity-copy">' +
+            '<span class="suggestion-entity-title">' + escHtml(entity.title) + '</span>' +
+            '<span class="suggestion-entity-description">' + escHtml(subtitle) + '</span>' +
+          '</span></div>';
+      }).join('');
+
+      const textRows = items.map((s, i) => {
+        const index = confirmed.length + i;
         const lower = s.toLowerCase();
         let display;
         if (lower.startsWith(q)) {
-          display = `<em>${escHtml(s.slice(0, q.length))}</em>${escHtml(s.slice(q.length))}`;
+          display = '<em>' + escHtml(s.slice(0, q.length)) + '</em>' + escHtml(s.slice(q.length));
         } else {
           display = escHtml(s);
         }
-        return `<div class="suggestion-item" data-idx="${i}" data-val="${escHtml(s)}">
-          <span class="suggestion-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></span>
-          <span class="suggestion-text">${display}</span>
-          <span class="suggestion-arrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
-        </div>`;
+        return '<div class="suggestion-item" data-idx="' + index + '" data-val="' + escHtml(s) + '">' +
+          '<span class="suggestion-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></span>' +
+          '<span class="suggestion-text">' + display + '</span>' +
+          '<span class="suggestion-arrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></span>' +
+        '</div>';
       }).join('');
 
+      dropdown.innerHTML = entityRows + textRows;
       dropdown.classList.add('visible');
+
+      dropdown.querySelectorAll('.suggestion-entity-image').forEach(image => {
+        image.addEventListener('error', () => { image.style.visibility = 'hidden'; });
+      });
 
       dropdown.querySelectorAll('.suggestion-item').forEach(item => {
         item.addEventListener('mousedown', e => {
-          e.preventDefault(); // prevent blur from firing before click
+          e.preventDefault(); // prevent blur from firing before selection
           const val = item.getAttribute('data-val');
           input.value = val;
           state.query = val;
@@ -4685,6 +4858,9 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     clearBtn.addEventListener('click', () => {
       input.value = '';
       state.query = '';
+      document.dispatchEvent(new CustomEvent('360-search-query', {
+        detail: { query: '', tab: state.tab }
+      }));
       lastSuggestQuery = '';
       state.suggestList = [];
       updateClearBtn();
@@ -4715,6 +4891,9 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
       const t = tab.getAttribute('data-tab');
       if (t === state.tab) return; // no-op if same tab
       state.tab = t;
+      document.dispatchEvent(new CustomEvent('360-search-query', {
+        detail: { query: state.query, tab: t, headers: SUPABASE_FN_HEADERS }
+      }));
       state.page = 1;
       state.searchStartTime = performance.now();
       setActiveTab(t);
@@ -5112,7 +5291,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
 
       // Reconcile against the signed-in account once it loads, so Safe
       // Search follows you across devices instead of resetting per-browser.
-      Settings360.init(sb360).then(() => {
+      settingsReadyPromise.then(() => {
         const remote = Settings360.get('safeSearch');
         if (typeof remote === 'boolean' && remote !== state.safeSearch) {
           state.safeSearch = remote;
@@ -5147,7 +5326,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
         if (state.aiSummary && state.query) runAiSearch(state.query);
       });
 
-      Settings360.init(sb360).then(() => {
+      settingsReadyPromise.then(() => {
         const remote = Settings360.get('aiSummary');
         if (typeof remote === 'boolean' && remote !== state.aiSummary) {
           state.aiSummary = remote;
@@ -5163,12 +5342,17 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
        above) — no re-render needed on toggle since the same result-card
        markup is reused either way.
     ───────────────────────────────── */
+    let viewModeReadyPromise = Promise.resolve();
+
     (function setupViewModeToggle() {
       const btn = document.getElementById('view-mode-toggle');
       const label = document.getElementById('view-mode-label');
       const initialView = new URL(location.href).searchParams.get('view');
       const explicitView = initialView === 'classic' || initialView === 'normal';
       let classicMode = explicitView ? initialView === 'classic' : localStorage.getItem('360_view_mode') !== 'standard';
+      let ready = false;
+
+      btn.disabled = true;
 
       function render() {
         document.body.classList.toggle('classic-results', classicMode);
@@ -5178,27 +5362,33 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
         btn.title = classicMode ? 'Switch to normal card view' : 'Switch to classic web results';
         btn.setAttribute('aria-label', btn.title);
         btn.setAttribute('aria-pressed', String(classicMode));
+        btn.disabled = false;
         const url = new URL(location.href);
         url.searchParams.set('view', classicMode ? 'classic' : 'normal');
         history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
         syncClassicPersonSections();
       }
-      render();
 
       btn.addEventListener('click', () => {
+        if (!ready) return;
         classicMode = !classicMode;
         localStorage.setItem('360_view_mode', classicMode ? 'classic' : 'standard');
         Settings360.set('viewMode', classicMode ? 'classic' : 'standard');
         render();
       });
 
-      Settings360.init(sb360).then(() => {
-        const remote = Settings360.get('viewMode');
-        if (!explicitView && remote && remote !== (classicMode ? 'classic' : 'standard')) {
-          classicMode = remote === 'classic';
-          localStorage.setItem('360_view_mode', remote);
-          render();
+      viewModeReadyPromise = settingsReadyPromise.then(() => {
+        const saved = Settings360.get('viewMode');
+        if (!explicitView && (saved === 'classic' || saved === 'standard')) {
+          classicMode = saved === 'classic';
+        } else if (!explicitView) {
+          classicMode = localStorage.getItem('360_view_mode') !== 'standard';
         }
+        ready = true;
+        render();
+      }).catch(() => {
+        ready = true;
+        render();
       });
     })();
 
@@ -5241,7 +5431,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
       });
 
       // Restore saved values
-      Settings360.init(sb360).then(() => {
+      settingsReadyPromise.then(() => {
         const tr = Settings360.get('timeRange');
         const sm = Settings360.get('sortMode');
         if (tr && rangeSel.querySelector(`option[value="${tr}"]`)) {
@@ -5576,6 +5766,10 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
     }
 
     function doSearchCore(q) {
+      document.dispatchEvent(new CustomEvent('360-search-query', {
+        detail: { query: q, tab: state.tab, headers: SUPABASE_FN_HEADERS }
+      }));
+
       // Offline check for web/images searches
       if (!navigator.onLine && state.tab !== 'ai') {
         resultsArea.innerHTML = `
@@ -5760,22 +5954,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
        #knowledge-panel + #custom-results-area) broke the layout into a
        mismatched narrow/wide split.
     ───────────────────────────────── */
-    const EDGE_SEARCH  = 'https://wiswfpfsjiowtrdyqpxy.supabase.co/functions/v1/search';
-    const EDGE_CRAWLER = 'https://wiswfpfsjiowtrdyqpxy.supabase.co/functions/v1/crawler';
-
-    function queueSearchResultsForCrawl(results) {
-      if (!results?.length) return;
-      const urls = results
-        .filter(r => r.url && r.url.startsWith('http'))
-        .map(r => r.url)
-        .slice(0, 20);
-      if (!urls.length) return;
-      fetch(EDGE_CRAWLER, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...SUPABASE_FN_HEADERS },
-        body: JSON.stringify({ seed: urls, depth: 1 }),
-      }).catch(() => {});
-    }
+    const EDGE_SEARCH = 'https://wiswfpfsjiowtrdyqpxy.supabase.co/functions/v1/search-beta';
     let edgeWebFallback = null; // full last web-tab response, used to merge into GCSE results and as a fallback if GCSE never loads
 
     async function fetch360IndexResults(q) {
@@ -5787,8 +5966,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
         });
         const data = await res.json();
         edgeWebFallback = data;
-        // Queue external results for crawling so the Neon index grows with every search
-        if (data.web?.length) queueSearchResultsForCrawl(data.web.filter(r => !r._from360));
+        // The search Edge Function queues new external results directly in Neon.
         // If GCSE already finished rendering before this resolved, re-merge
         // now so index results still show up without a full reload.
         if (state.tab === 'web' && !state.pendingSearch) scrapeAndRender();
@@ -6224,6 +6402,8 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
         ${(p.rating !== null && p.rating !== undefined) ? `<div style="font-size:11px;color:var(--mut)">⭐ ${p.rating}${p.reviews ? ` (${p.reviews})` : ''}</div>` : ''}
         ${cleanPreviewText(p.desc) ? `<div style="font-size:12px;color:var(--mut);line-height:1.4">${escHtml(cleanPreviewText(p.desc).slice(0,100))}</div>` : ''}
         <a href="${escHtml(p.url)}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:var(--a);text-decoration:none;font-weight:600;margin-top:auto">View →</a>
+        <button type="button" data-ebay-id="${escHtml(p.productId || '')}" ${p.provider === 'ebay' && p.productId ? '' : 'hidden'} style="font:inherit;font-size:12px;padding:7px 10px;border-radius:8px;border:1px solid var(--glass-border);background:transparent;color:inherit;cursor:pointer">Product details</button>
+        <div data-ebay-details hidden></div>
       </div>`;
     }
 
@@ -6264,6 +6444,50 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
         : `<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--mut);">No products match this price range.</div>`;
     }
 
+    function bindEbayProductDetails() {
+      if (!resultsArea || resultsArea.dataset.ebayDetailsBound) return;
+      resultsArea.dataset.ebayDetailsBound = '1';
+      resultsArea.addEventListener('click', async event => {
+        const target = event.target;
+        const button = target && target.closest ? target.closest('[data-ebay-id]') : null;
+        if (!button || button.disabled || !button.dataset.ebayId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const card = button.closest('.result-card');
+        const output = card && card.querySelector('[data-ebay-details]');
+        if (!card || !output) return;
+        button.disabled = true;
+        button.textContent = 'Loading…';
+        output.hidden = false;
+        output.textContent = 'Loading product details…';
+        try {
+          const response = await fetch(EDGE_SEARCH, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...SUPABASE_FN_HEADERS },
+            body: JSON.stringify({ tab: 'product-details', product_id: button.dataset.ebayId })
+          });
+          const data = await response.json();
+          if (!response.ok || data.error || !data.product_details) throw new Error(data.error || 'Product details are unavailable.');
+          const item = data.product_details;
+          let html = '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--glass-border);font-size:12px;line-height:1.5">';
+          if (item.image) html += '<img src="' + escHtml(item.image) + '" alt="" loading="lazy" style="width:100%;max-height:150px;object-fit:contain;margin-bottom:8px">';
+          if (item.price) html += '<strong>' + escHtml(item.price) + '</strong>';
+          if (item.condition) html += '<span> · ' + escHtml(item.condition) + '</span>';
+          if (item.seller) html += '<div>Seller: ' + escHtml(item.seller) + '</div>';
+          if (item.brand) html += '<div>Brand: ' + escHtml(item.brand) + '</div>';
+          if (item.description) html += '<p>' + escHtml(item.description.slice(0,700)) + '</p>';
+          if (Array.isArray(item.features) && item.features.length) html += '<ul>' + item.features.map(feature => '<li>' + escHtml(feature) + '</li>').join('') + '</ul>';
+          if (item.link) html += '<a href="' + escHtml(item.link) + '" target="_blank" rel="noopener noreferrer" style="color:var(--a)">Open on eBay</a>';
+          html += '</div>';
+          output.innerHTML = html;
+          button.hidden = true;
+        } catch (error) {
+          output.textContent = error.message || 'Product details are unavailable.';
+          button.disabled = false;
+          button.textContent = 'Try product details again';
+        }
+      });
+    }
     function renderShoppingResults(products) {
       if (!products.length) { renderNoResults(); return; }
       lastShoppingProducts = products;
@@ -6290,6 +6514,7 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
       html += products.map((p, i) => shoppingCardHtml(p, i)).join('');
       html += `</div>`;
       resultsArea.innerHTML = html;
+      bindEbayProductDetails();
 
       const sortSel = document.getElementById('shop-sort');
       const minEl = document.getElementById('shop-min-price');
@@ -7121,18 +7346,12 @@ THIS PROGRAM IS NOT FULLY RELIANT ON GOOGLE'S CSE RESULTS! WE USE MULTIPLE API'S
        BOOT
     ───────────────────────────────── */
 
-    // Seed all persisted preferences from the user's account on load (seprate from full account preferences that are saved from ACTUAL settings)
-    Settings360.init(sb360).then(() => {
-      // Note: recentSearches are no longer synced to/from the server —
-      // only SHA-256 hashes are kept locally, and plaintext is in-memory only.
-    });
-
-    initFromUrl();
+    window.__360SearchPreviewHeaders = SUPABASE_FN_HEADERS;
+    viewModeReadyPromise.then(initFromUrl);
 
   })();
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a41ae5871c5f72a7',t:'MTc5MDUxNjE3OQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ff0a2d9a55154fa7bec0287a68d6f56f","r":1,"spa":2}' crossorigin="anonymous"></script>
+<script src="/assets/js/search-previews.js?v=2"></script>
 <script src="/assets/js/mobile-nav.js" defer></script> <!-- too lazy to write this comment on every file but please know that this script MUST be on every html page -->
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"ff0a2d9a55154fa7bec0287a68d6f56f","r":1,"spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>

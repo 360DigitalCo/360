@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Notifications | 360</title>
+  <meta name="description" content="Your 360 notifications and notification preferences."/>
+  <link rel="canonical" href="https://360-search.com/notifications"/>
+  <link rel="icon" href="/favicon-32x32.png" type="image/png"/>
+  <link rel="stylesheet" href="/assets/css/wide.css"/>
+  <link rel="stylesheet" href="/assets/css/gallium.css"/>
+  <link rel="stylesheet" href="/assets/css/responsive.css"/>
+  <link rel="stylesheet" href="/assets/css/cursor.css"/>
+  <link rel="stylesheet" href="/assets/css/main.css"/>
+  <link rel="stylesheet" href="/assets/css/mobile-nav.css"/>
+  <link rel="stylesheet" href="/assets/css/notifications.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="dark">
+  <div class="cursor-dot"></div>
+  <div class="cursor-trail"></div>
+  <div class="cursor-crosshair"></div>
+  <div class="cursor-blob"></div>
+
+  <div class="auth-top-right">
+    <button class="auth-btn" id="signInBtn">Sign In</button>
+    <button class="auth-btn" id="signUpBtn">Sign Up</button>
+    <button class="auth-btn" id="signOutBtn" style="display:none;">Sign Out</button>
+  </div>
+  <button class="sidebar-toggle" id="sidebarToggle">☰ Menu</button>
+  <aside class="sidebar" id="sidebar"><span id="sidebar-slot"></span></aside>
+  <div class="overlay" id="overlay"></div>
+  <div class="settings-panel" id="settingsPanel">
+    <h3>Appearance</h3>
+    <div class="settings-label">Theme</div>
+    <div class="theme-swatches">
+      <div class="theme-option"><div class="swatch" data-theme="ocean"></div><span>Ocean</span></div>
+      <div class="theme-option"><div class="swatch" data-theme="midnight"></div><span>Midnight</span></div>
+      <div class="theme-option"><div class="swatch" data-theme="sunset"></div><span>Sunset</span></div>
+      <div class="theme-option"><div class="swatch" data-theme="mint"></div><span>Mint</span></div>
+      <div class="theme-option"><div class="swatch" data-theme="neon"></div><span>Neon</span></div>
+      <div class="theme-option"><div class="swatch" data-theme="mono"></div><span>Mono</span></div>
+    </div>
+    <div class="settings-label" style="margin-top:20px;">Mode</div>
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+      <span style="font-size:14px;">Dark mode</span>
+      <input id="darkToggle" type="checkbox"/>
+    </label>
+    <h3 style="margin-top:20px;">Cursor</h3>
+    <div class="settings-label">Style</div>
+    <div class="cursor-options">
+      <div class="cursor-option active" data-cursor="default"><div class="cursor-preview preview-default"></div>Default</div>
+      <div class="cursor-option" data-cursor="dot"><div class="cursor-preview preview-dot"></div>Dot</div>
+      <div class="cursor-option" data-cursor="ring"><div class="cursor-preview preview-ring"></div>Ring</div>
+      <div class="cursor-option" data-cursor="crosshair"><div class="cursor-preview preview-crosshair"></div>Crosshair</div>
+      <div class="cursor-option" data-cursor="blob"><div class="cursor-preview preview-blob"></div>Blob</div>
+      <div class="cursor-option" data-cursor="system"><div class="cursor-preview preview-system"></div>System</div>
+    </div>
+    <h3 style="margin-top:25px;">Legal</h3>
+    <a class="legal-link" href="/privacypolicy">Privacy Policy</a>
+    <a class="legal-link" href="/tos">Terms of Service</a>
+  </div>
+
+  <main class="notifications-shell">
+    <div class="notifications-heading">
+      <div>
+        <h1>Notifications</h1>
+        <p>Chat, stock movements, and updates from your custom RSS feeds.</p>
+      </div>
+      <div class="notifications-actions">
+        <a class="notifications-btn" href="/stocks">Stocks</a>
+        <a class="notifications-btn" href="/news">News</a>
+        <button class="notifications-btn primary" id="markAllRead" type="button">Mark all as read</button>
+      </div>
+    </div>
+
+    <div class="notifications-layout">
+      <section class="notifications-panel" aria-label="Notification inbox">
+        <div class="notifications-panel-head">
+          <h2>Inbox</h2>
+          <span class="notifications-count" id="notificationsCount">— unread</span>
+        </div>
+        <div class="notifications-tabs" role="tablist" aria-label="Notification filters">
+          <button class="notifications-tab active" data-filter="all" type="button">All</button>
+          <button class="notifications-tab" data-filter="chat" type="button">Chat</button>
+          <button class="notifications-tab" data-filter="stocks" type="button">Stocks</button>
+          <button class="notifications-tab" data-filter="news" type="button">News</button>
+        </div>
+        <div class="notifications-list" id="notificationsList">
+          <div class="notification-state">Loading notifications…</div>
+        </div>
+      </section>
+
+      <aside class="notifications-panel notification-settings" id="notificationSettings">
+        <h2>Preferences</h2>
+        <p>Choose what appears in your 360 notification inbox.</p>
+        <div class="notification-setting">
+          <div class="notification-setting-copy">
+            <div class="notification-setting-title">Notifications</div>
+            <div class="notification-setting-desc">Turn all notification types on or off</div>
+          </div>
+          <input id="notifyEnabled" type="checkbox" aria-label="Enable notifications"/>
+        </div>
+        <div id="notificationSources">
+          <div class="notification-setting">
+            <div class="notification-setting-copy">
+              <div class="notification-setting-title">Chat and DMs</div>
+              <div class="notification-setting-desc">Messages you missed while away</div>
+            </div>
+            <input id="notifyChat" type="checkbox" aria-label="Chat notifications"/>
+          </div>
+          <div class="notification-setting">
+            <div class="notification-setting-copy">
+              <div class="notification-setting-title">Stock movements</div>
+              <div class="notification-setting-desc">Bookmarked stocks crossing your daily threshold</div>
+            </div>
+            <input id="notifyStocks" type="checkbox" aria-label="Stock notifications"/>
+          </div>
+          <div class="notification-setting">
+            <div class="notification-setting-copy">
+              <div class="notification-setting-title">Custom news feeds</div>
+              <div class="notification-setting-desc">New stories from RSS feeds added in News</div>
+            </div>
+            <input id="notifyNews" type="checkbox" aria-label="Custom news feed notifications"/>
+          </div>
+          <div class="notification-setting">
+            <div class="notification-setting-copy">
+              <div class="notification-setting-title">Stock alert threshold</div>
+              <div class="notification-setting-desc">Daily movement required for an alert</div>
+            </div>
+            <select id="stockThreshold" class="notification-threshold" aria-label="Stock alert threshold">
+              <option value="2">2%</option>
+              <option value="3">3%</option>
+              <option value="5">5%</option>
+              <option value="8">8%</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div id="notificationsState" class="notification-state" aria-live="polite"></div>
+  </main>
+
+  <script src="/assets/js/main.js"></script>
+  <script src="/assets/js/auth-fix.js"></script>
+  <script src="/assets/js/wide.js"></script>
+  <script src="/assets/js/gallium.js"></script>
+  <script src="/assets/js/cookie.js"></script>
+  <script src="/assets/js/cursor.js"></script>
+  <script src="/assets/js/notifications-page.js"></script>
+  <script src="/assets/js/mobile-nav.js" defer></script>
+</body>
+</html>

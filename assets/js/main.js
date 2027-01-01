@@ -241,6 +241,7 @@ function initMinecraftFormattingObserver() {
       mutation.addedNodes && mutation.addedNodes.forEach(node => {
         if (node.nodeType !== 1) return;
         applyMinecraftFormattingToDom(node);
+        collectObfuscatedElements(node);
       });
 
       if (mutation.type === "characterData") {
@@ -370,7 +371,9 @@ function setupMcInputs(root = document) {
    ============================================================ */
 const MC_OBFUSCATE_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?@#$%&";
 const MC_OBFUSCATE_INTERVAL_MS = 50;
-// maybe add an unobfuscation function as well?
+const MC_OBFUSCATED_ELEMENTS = new Set();
+let mcObfuscateIntervalId = 0;
+
 function injectObfuscatedStyles() {
   if (document.getElementById("mc-obfuscated-style")) return;
   const style = document.createElement("style");
@@ -385,26 +388,87 @@ function injectObfuscatedStyles() {
   document.head.appendChild(style);
 }
 
+function stopObfuscatedGlitch() {
+  if (!mcObfuscateIntervalId) return;
+  window.clearInterval(mcObfuscateIntervalId);
+  mcObfuscateIntervalId = 0;
+  window.__mcObfuscateInterval = 0;
+}
+
+function startObfuscatedGlitch() {
+  if (
+    mcObfuscateIntervalId ||
+    document.hidden ||
+    MC_OBFUSCATED_ELEMENTS.size === 0
+  ) return;
+
+  mcObfuscateIntervalId = window.setInterval(
+    glitchObfuscatedElements,
+    MC_OBFUSCATE_INTERVAL_MS
+  );
+  window.__mcObfuscateInterval = mcObfuscateIntervalId;
+}
+
+function collectObfuscatedElements(root) {
+  if (!root) return;
+
+  if (root.nodeType === 1 && root.matches(".mc-obfuscated")) {
+    MC_OBFUSCATED_ELEMENTS.add(root);
+  }
+
+  if (root.querySelectorAll) {
+    root.querySelectorAll(".mc-obfuscated").forEach(element => {
+      MC_OBFUSCATED_ELEMENTS.add(element);
+    });
+  }
+
+  startObfuscatedGlitch();
+}
+
 function glitchObfuscatedElements() {
-  document.querySelectorAll(".mc-obfuscated").forEach(el => {
-    // Capture the "real" rendered text once — never re-derive length from
-    // an already-glitched frame, or it would drift over time.
-    if (!el.dataset.mcObfSource) {
-      el.dataset.mcObfSource = el.textContent;
+  if (document.hidden) {
+    stopObfuscatedGlitch();
+    return;
+  }
+
+  for (const element of MC_OBFUSCATED_ELEMENTS) {
+    if (!element.isConnected) {
+      MC_OBFUSCATED_ELEMENTS.delete(element);
+      continue;
     }
-    const length = el.dataset.mcObfSource.length;
+
+    // Keep the original character count while changing only actual obfuscated spans.
+    if (!element.dataset.mcObfSource) {
+      element.dataset.mcObfSource = element.textContent;
+    }
+
+    const length = element.dataset.mcObfSource.length;
     let result = "";
+
     for (let i = 0; i < length; i++) {
-      result += MC_OBFUSCATE_CHARS.charAt(Math.floor(Math.random() * MC_OBFUSCATE_CHARS.length));
+      result += MC_OBFUSCATE_CHARS.charAt(
+        Math.floor(Math.random() * MC_OBFUSCATE_CHARS.length)
+      );
     }
-    el.textContent = result;
-  });
+
+    element.textContent = result;
+  }
+
+  if (MC_OBFUSCATED_ELEMENTS.size === 0) {
+    stopObfuscatedGlitch();
+  }
 }
 
 function initObfuscatedGlitch() {
-  if (window.__mcObfuscateInterval) return;
+  if (window.__mcObfuscateInitialized) return;
+  window.__mcObfuscateInitialized = true;
   injectObfuscatedStyles();
-  window.__mcObfuscateInterval = setInterval(glitchObfuscatedElements, MC_OBFUSCATE_INTERVAL_MS);
+  collectObfuscatedElements(document.body);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopObfuscatedGlitch();
+    else startObfuscatedGlitch();
+  });
 }
 
 /* ============================================================
@@ -1314,40 +1378,128 @@ function updateOverlay() {
   overlay?.classList.toggle("active", !!anyOpen);
 }
 
-/* Sidebar toggle */
-sidebarToggle?.addEventListener("click", e => {
-  e.stopPropagation();
-  sidebar?.classList.toggle("open");
+/* Keep expensive glass filters off the moving menu surfaces. The panels
+   still slide with transform; their backdrop filters return after motion. */
+const MENU_GLASS_FILTERS = ["backdrop-filter", "-webkit-backdrop-filter"];
+const menuGlassOriginals = new Map();
+const menuPanelsInTransition = new Set();
+let menuGlassRestoreTimer = 0;
+
+function setMenuGlassSuspended(suspended) {
+  const elements = [sidebar, settingsPanel, overlay].filter(Boolean);
+
+  if (suspended) {
+    for (const element of elements) {
+      if (!menuGlassOriginals.has(element)) {
+        menuGlassOriginals.set(element, MENU_GLASS_FILTERS.map(property => ({
+          property,
+          value: element.style.getPropertyValue(property),
+          priority: element.style.getPropertyPriority(property)
+        })));
+      }
+
+      for (const property of MENU_GLASS_FILTERS) {
+        element.style.setProperty(property, "none", "important");
+      }
+    }
+
+    body.classList.add("menu-glass-suspended");
+    return;
+  }
+
+  for (const [element, properties] of menuGlassOriginals) {
+    for (const { property, value, priority } of properties) {
+      if (value) element.style.setProperty(property, value, priority);
+      else element.style.removeProperty(property);
+    }
+  }
+
+  menuGlassOriginals.clear();
+  body.classList.remove("menu-glass-suspended");
+}
+
+function beginMenuTransition(panel) {
+  if (!panel) return;
+
+  menuPanelsInTransition.add(panel);
+  window.clearTimeout(menuGlassRestoreTimer);
+  setMenuGlassSuspended(true);
+
+  // Recover if a transition is canceled or the panel stops rendering.
+  menuGlassRestoreTimer = window.setTimeout(() => {
+    menuPanelsInTransition.clear();
+    setMenuGlassSuspended(false);
+    menuGlassRestoreTimer = 0;
+  }, 450);
+}
+
+function finishMenuTransition(panel) {
+  menuPanelsInTransition.delete(panel);
+  if (menuPanelsInTransition.size) return;
+
+  window.clearTimeout(menuGlassRestoreTimer);
+  menuGlassRestoreTimer = window.setTimeout(() => {
+    if (menuPanelsInTransition.size === 0) {
+      setMenuGlassSuspended(false);
+    }
+    menuGlassRestoreTimer = 0;
+  }, 40);
+}
+
+[sidebar, settingsPanel].forEach(panel => {
+  panel?.addEventListener("transitionend", event => {
+    if (event.target !== panel || event.propertyName !== "transform") return;
+    finishMenuTransition(panel);
+  });
+});
+
+function toggle360Sidebar() {
+  if (!sidebar) return;
+  beginMenuTransition(sidebar);
+  sidebar.classList.toggle("open");
   updateOverlay();
+}
+
+window.toggle360Sidebar = toggle360Sidebar;
+
+/* Sidebar toggle */
+sidebarToggle?.addEventListener("click", event => {
+  event.stopPropagation();
+  toggle360Sidebar();
 });
 
 /* Settings toggle */
-document.addEventListener("click", e => {
-  const btn = e.target.closest("#settingsBtn");
-  if (!btn) return;
-  e.stopPropagation();
+document.addEventListener("click", event => {
+  const button = event.target.closest("#settingsBtn");
+  if (!button) return;
+  event.stopPropagation();
+  beginMenuTransition(settingsPanel);
   settingsPanel?.classList.toggle("open");
   updateOverlay();
 });
 
-/* Click overlay closes everything */
-overlay?.addEventListener("click", () => {
+function closeMenuPanels() {
+  if (sidebar?.classList.contains("open")) beginMenuTransition(sidebar);
+  if (settingsPanel?.classList.contains("open")) beginMenuTransition(settingsPanel);
+
   sidebar?.classList.remove("open");
   settingsPanel?.classList.remove("open");
   updateOverlay();
-});
+}
+
+/* Click overlay closes everything */
+overlay?.addEventListener("click", closeMenuPanels);
 
 /* Click outside closes everything */
-document.addEventListener("click", e => {
+document.addEventListener("click", event => {
   if (
-    !e.target.closest(".sidebar") &&
-    !e.target.closest(".settings-panel") &&
-    !e.target.closest(".sidebar-toggle") &&
-    !e.target.closest("#settingsBtn")
+    !event.target.closest(".sidebar") &&
+    !event.target.closest(".settings-panel") &&
+    !event.target.closest(".sidebar-toggle") &&
+    !event.target.closest("#settingsBtn") &&
+    !event.target.closest("#mobile-nav")
   ) {
-    sidebar?.classList.remove("open");
-    settingsPanel?.classList.remove("open");
-    updateOverlay();
+    closeMenuPanels();
   }
 });
 
@@ -1395,6 +1547,7 @@ sidebar?.addEventListener("click", e => {
     setTimeout(() => { window.location.href = href; }, 140);
   }
 
+  if (sidebar?.classList.contains("open")) beginMenuTransition(sidebar);
   sidebar?.classList.remove("open");
   updateOverlay();
 });
@@ -1498,41 +1651,241 @@ function paintBackground(v) {
 
 function applyBackground(url) {
   if (!paintBackground(url)) return;
-  try { localStorage.setItem("customBG", url); }
-  catch (e) { console.warn("Background applied but too large to save:", e); }
+  try {
+    localStorage.setItem("customBG", url);
+  } catch (error) {
+    console.warn("Background applied but too large to save:", error);
+  }
+}
+
+const BACKGROUND_MAX_EDGE = 2560;
+const BACKGROUND_MAX_PIXELS = 4194304;
+const BACKGROUND_MAX_BLOB_BYTES = 2200000;
+
+function readBlobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("Unable to read the selected image."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function loadBackgroundImage(blob) {
+  if (typeof createImageBitmap === "function") {
+    return createImageBitmap(blob);
+  }
+
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(blob);
+    const image = new Image();
+
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("The selected file could not be decoded as an image."));
+    };
+    image.src = objectUrl;
+  });
+}
+
+/* Resize only when the source is too small for the current screen or exceeds
+   sensible texture limits. High-quality browser interpolation smooths the
+   enlargement; it does not invent missing image detail. */
+async function resizeBackgroundBlob(blob) {
+  if (!blob || !String(blob.type || "").startsWith("image/")) return null;
+
+  /* Preserve animated image formats rather than flattening them to one frame. */
+  if (blob.type === "image/gif" || blob.type === "image/webp") return null;
+
+  let image;
+  try {
+    image = await loadBackgroundImage(blob);
+    const sourceWidth = image.width || image.naturalWidth;
+    const sourceHeight = image.height || image.naturalHeight;
+    if (!sourceWidth || !sourceHeight) return null;
+
+    const pixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
+    const targetWidth = Math.max(1, Math.round(window.innerWidth * pixelRatio));
+    const targetHeight = Math.max(1, Math.round(window.innerHeight * pixelRatio));
+    const coverScale = Math.max(1, targetWidth / sourceWidth, targetHeight / sourceHeight);
+    const maxScale = Math.min(
+      BACKGROUND_MAX_EDGE / Math.max(sourceWidth, sourceHeight),
+      Math.sqrt(BACKGROUND_MAX_PIXELS / (sourceWidth * sourceHeight))
+    );
+    let scale = Math.min(coverScale, maxScale);
+
+    if (Math.abs(scale - 1) < 0.015 && blob.size <= BACKGROUND_MAX_BLOB_BYTES) return null;
+
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+
+    let quality = 0.88;
+
+    for (let attempt = 0; attempt < 7; attempt++) {
+      canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+      canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      const output = await new Promise(resolve => {
+        canvas.toBlob(resolve, "image/webp", quality);
+      });
+
+      if (!output) break;
+      if (output.size <= BACKGROUND_MAX_BLOB_BYTES) {
+        return await readBlobAsDataUrl(output);
+      }
+
+      if (quality > 0.72) quality -= 0.05;
+      else scale *= 0.88;
+    }
+
+    return null;
+  } finally {
+    if (image && typeof image.close === "function") image.close();
+  }
+}
+
+async function prepareBackgroundUrl(value) {
+  try {
+    const parsed = new URL(value, window.location.href);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return value;
+
+    const response = await fetch(parsed.href, {
+      mode: "cors",
+      credentials: "omit"
+    });
+    if (!response.ok) return value;
+
+    const blob = await response.blob();
+    if (!String(blob.type || "").startsWith("image/") || blob.size > 24000000) return value;
+
+    return await resizeBackgroundBlob(blob) || value;
+  } catch (error) {
+    /* Cross-origin hosts without CORS stay usable as normal CSS backgrounds. */
+    return value;
+  }
 }
 
 (function loadBackground() {
   let saved = null;
-  try { saved = localStorage.getItem("customBG"); } catch (e) {}
-  if (saved) paintBackground(saved);
+  try {
+    saved = localStorage.getItem("customBG");
+  } catch (error) {}
+
+  if (!saved) return;
+  paintBackground(saved);
+
+  /* Older uploaded wallpapers are upgraded once when their stored resolution
+     is below the current display target. Remote URLs remain untouched here. */
+  if (/^data:image\//i.test(saved)) {
+    fetch(saved)
+      .then(response => response.blob())
+      .then(resizeBackgroundBlob)
+      .then(prepared => {
+        if (prepared) applyBackground(prepared);
+      })
+      .catch(() => {});
+  }
 })();
 
-const bgUpload = $("#bgUpload");
-if (bgUpload) {
-  bgUpload.addEventListener("change", e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => applyBackground(reader.result);
-    reader.readAsDataURL(file);
-  });
-}
+function initBackgroundSettings() {
+  const panel = document.getElementById("settingsPanel");
+  if (!panel) return;
 
-const bgUrlBtn = $("#bgUrlBtn");
-if (bgUrlBtn) {
-  bgUrlBtn.onclick = () => {
-    const url = $("#bgUrlInput")?.value.trim();
-    if (url) applyBackground(url);
-  };
-}
+  if (!panel.querySelector("#bgUpload")) {
+    const section = document.createElement("section");
+    section.id = "backgroundSettings";
+    section.innerHTML = `
+      <h3>Background</h3>
+      <div class="settings-box">
+        <div class="settings-label">Background image</div>
+        <input accept="image/*" class="settings-input" id="bgUpload" type="file" aria-label="Choose a background image"/>
+        <input class="settings-input" id="bgUrlInput" placeholder="Paste image URL…" type="url" aria-label="Background image URL"/>
+        <button class="settings-btn" id="bgUrlBtn" type="button">Apply URL</button>
+        <button class="settings-btn" id="bgResetBtn" type="button">Reset background</button>
+      </div>
+    `;
 
-const bgResetBtn = $("#bgResetBtn");
-if (bgResetBtn) {
-  bgResetBtn.onclick = () => {
-    try { localStorage.removeItem("customBG"); localStorage.removeItem("bg"); } catch (e) {}
-    paintBackground("");
-  };
+    const cursorAnchor = panel.querySelector(".cursor-color-row") || panel.querySelector(".cursor-options");
+    const legalHeading = Array.from(panel.querySelectorAll("h3")).find(heading =>
+      /^(legal|about)$/i.test(heading.textContent.trim())
+    );
+    const lowerSection = panel.querySelector("#zerogSettings, #pinnedAppsSettings, #settingsLegalLinks, .about-dropdown");
+
+    if (cursorAnchor) {
+      cursorAnchor.after(section);
+    } else if (legalHeading) {
+      panel.insertBefore(section, legalHeading);
+    } else if (lowerSection) {
+      panel.insertBefore(section, lowerSection);
+    } else {
+      panel.appendChild(section);
+    }
+  }
+
+  const bgUpload = panel.querySelector("#bgUpload");
+  if (bgUpload && bgUpload.dataset.backgroundWired !== "true") {
+    bgUpload.addEventListener("change", async event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      bgUpload.disabled = true;
+      try {
+        const prepared = await resizeBackgroundBlob(file);
+        applyBackground(prepared || await readBlobAsDataUrl(file));
+      } catch (error) {
+        console.warn("360 could not process the selected background:", error);
+        try {
+          applyBackground(await readBlobAsDataUrl(file));
+        } catch (readError) {
+          console.error("360 could not read the selected background:", readError);
+        }
+      } finally {
+        bgUpload.disabled = false;
+      }
+    });
+    bgUpload.dataset.backgroundWired = "true";
+  }
+
+  const bgUrlBtn = panel.querySelector("#bgUrlBtn");
+  if (bgUrlBtn && bgUrlBtn.dataset.backgroundWired !== "true") {
+    bgUrlBtn.addEventListener("click", async () => {
+      const url = panel.querySelector("#bgUrlInput")?.value.trim();
+      if (!url) return;
+
+      bgUrlBtn.disabled = true;
+      try {
+        applyBackground(await prepareBackgroundUrl(url));
+      } finally {
+        bgUrlBtn.disabled = false;
+      }
+    });
+    bgUrlBtn.dataset.backgroundWired = "true";
+  }
+
+  const bgResetBtn = panel.querySelector("#bgResetBtn");
+  if (bgResetBtn && bgResetBtn.dataset.backgroundWired !== "true") {
+    bgResetBtn.addEventListener("click", () => {
+      try {
+        localStorage.removeItem("customBG");
+        localStorage.removeItem("bg");
+      } catch (error) {}
+      paintBackground("");
+      const urlInput = panel.querySelector("#bgUrlInput");
+      if (urlInput) urlInput.value = "";
+      const fileInput = panel.querySelector("#bgUpload");
+      if (fileInput) fileInput.value = "";
+    });
+    bgResetBtn.dataset.backgroundWired = "true";
+  }
 }
 
 /* ============================================================
@@ -1601,17 +1954,353 @@ if (clickSound) {
 
 /* ============================================================
    PWA INSTALL
-   ============================================================ */
-let deferredPrompt;
-const installBtn = $("#installBtn");
+============================================================ */
+(function initPwaInstallBanner() {
+    const dismissedStorageKey = "360-pwa-install-dismissed";
+    const neverShowAgainStorageKey = "360-pwa-install-never-show-again";
+    const legacyButtons = document.querySelectorAll("#installBtn");
 
-window.addEventListener("beforeinstallprompt", e => {
-  e.preventDefault();
-  deferredPrompt = e;
-  if (installBtn) installBtn.style.display = "block";
-});
+    legacyButtons.forEach(button => button.remove());
 
-if (installBtn) installBtn.onclick = () => deferredPrompt?.prompt();
+    const banner = document.createElement("aside");
+    banner.id = "pwa-install-banner";
+    banner.className = "pwa-install-banner";
+    banner.setAttribute("role", "region");
+    banner.setAttribute("aria-label", "Download 360");
+    banner.dataset.position = "bottom-right";
+    banner.hidden = true;
+    banner.innerHTML = `
+        <img class="pwa-install-banner__icon" src="/favicon.ico" alt="" aria-hidden="true">
+        <div class="pwa-install-banner__copy">
+            <p class="pwa-install-banner__title">Get the 360 app</p>
+            <p class="pwa-install-banner__description">Download the version for your device.</p>
+            <label class="pwa-install-banner__never">
+                <input class="pwa-install-banner__never-checkbox" type="checkbox">
+                <span>Do not show again</span>
+            </label>
+        </div>
+        <a class="pwa-install-banner__action" href="/download">
+            Download <span class="pwa-install-banner__arrow" aria-hidden="true">→</span>
+        </a>
+        <button class="pwa-install-banner__close" type="button" aria-label="Dismiss install banner">×</button>
+        <span class="pwa-install-banner__accent" aria-hidden="true"></span>
+    `;
+
+    document.body.appendChild(banner);
+
+    const closeButton = banner.querySelector(".pwa-install-banner__close");
+    const neverShowAgainCheckbox = banner.querySelector(".pwa-install-banner__never-checkbox");
+
+    let installAvailable = false;
+    let dismissed = false;
+    let neverShowAgain = false;
+    let showTimer = null;
+    let placementFrame = 0;
+
+    try {
+        neverShowAgain = localStorage.getItem(neverShowAgainStorageKey) === "true";
+    } catch {
+        neverShowAgain = false;
+    }
+
+    try {
+        dismissed = neverShowAgain || sessionStorage.getItem(dismissedStorageKey) === "true";
+    } catch {
+        dismissed = neverShowAgain;
+    }
+
+    neverShowAgainCheckbox.checked = neverShowAgain;
+
+    function isInstalled() {
+        const standalone = window.matchMedia
+            ? window.matchMedia("(display-mode: standalone)").matches
+            : false;
+
+        return standalone || navigator.standalone === true;
+    }
+
+    function getVisibleElementBounds(element) {
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+
+        if (style.display === "none"
+            || style.visibility === "hidden"
+            || Number(style.opacity) <= 0.02
+            || rect.width <= 1
+            || rect.height <= 1
+            || rect.bottom <= 0
+            || rect.right <= 0
+            || rect.top >= window.innerHeight
+            || rect.left >= window.innerWidth) {
+            return null;
+        }
+
+        return { rect, style };
+    }
+
+    function isVisibleElement(element) {
+        return getVisibleElementBounds(element) !== null;
+    }
+
+    function hasBlockingOverlay() {
+        const blockers = document.querySelectorAll(
+            ".overlay.active, .custom-modal-backdrop, dialog[open], [aria-modal='true'], .settings-panel.open, .sidebar.open"
+        );
+
+        return Array.from(blockers).some(isVisibleElement);
+    }
+
+    function getObstacleWeight(element, style) {
+        const className = typeof element.className === "string" ? element.className.toLowerCase() : "";
+        const isControl = element.matches(
+            "button, a[href], input:not([type='hidden']), textarea, select, [role='button']"
+        );
+        const isMedia = element.matches("video, canvas, iframe");
+        const isHeading = element.matches("h1, h2, h3");
+        const isText = element.matches("p, li, pre, table");
+        const isOverlay = element.matches("[role='dialog'], [aria-modal='true'], dialog[open]")
+            || /modal|cookie|toast|consent|notification/.test(className);
+        const isFixed = style.position === "fixed" || style.position === "sticky";
+
+        let weight = 0.8;
+
+        if (isControl) weight = 4.5;
+        else if (isMedia) weight = 3;
+        else if (isHeading) weight = 1.7;
+        else if (isText) weight = 1.1;
+
+        if (isOverlay) weight = 8;
+        if (element.hasAttribute("data-pwa-avoid")) weight = 10;
+        if (isFixed) weight += 2;
+
+        if (element.tagName.toLowerCase() === "button" && element.disabled) weight = 1;
+
+        return weight;
+    }
+
+    function getOverlapScore(candidate, obstacles, bannerWidth, bannerHeight) {
+        const bannerArea = Math.max(1, bannerWidth * bannerHeight);
+        let score = candidate.preference * 0.01;
+
+        obstacles.forEach(obstacle => {
+            const rect = obstacle.rect;
+            const overlapWidth = Math.max(
+                0,
+                Math.min(candidate.left + bannerWidth, rect.right)
+                    - Math.max(candidate.left, rect.left)
+            );
+            const overlapHeight = Math.max(
+                0,
+                Math.min(candidate.top + bannerHeight, rect.bottom)
+                    - Math.max(candidate.top, rect.top)
+            );
+
+            if (!overlapWidth || !overlapHeight) return;
+
+            const overlapRatio = (overlapWidth * overlapHeight) / bannerArea;
+            score += overlapRatio * obstacle.weight;
+        });
+
+        return score;
+    }
+
+    function positionBanner() {
+        placementFrame = 0;
+
+        if (banner.hidden || !installAvailable || dismissed) return;
+
+        if (hasBlockingOverlay()) {
+            banner.classList.remove("is-visible");
+            banner.classList.add("is-suspended");
+            return;
+        }
+
+        banner.classList.remove("is-suspended");
+
+        const viewportWidth = document.documentElement.clientWidth;
+        const viewportHeight = window.visualViewport
+            ? window.visualViewport.height
+            : window.innerHeight;
+        const bannerWidth = Math.min(banner.offsetWidth, viewportWidth);
+        const bannerHeight = banner.offsetHeight;
+        const margin = viewportWidth <= 640 ? 12 : 18;
+        const right = Math.max(margin, viewportWidth - bannerWidth - margin);
+        const bottom = Math.max(margin, viewportHeight - bannerHeight - margin);
+        const center = Math.max(margin, (viewportWidth - bannerWidth) / 2);
+
+        const candidates = [
+            { position: "bottom-right", left: right, top: bottom, preference: 0 },
+            { position: "bottom-left", left: margin, top: bottom, preference: 1 },
+            { position: "top-right", left: right, top: margin, preference: 2 },
+            { position: "top-left", left: margin, top: margin, preference: 3 },
+            { position: "top-center", left: center, top: margin, preference: 4 },
+            { position: "bottom-center", left: center, top: bottom, preference: 5 }
+        ];
+
+        const obstacles = Array.from(document.querySelectorAll([
+            "button",
+            "a[href]",
+            "input:not([type='hidden'])",
+            "textarea",
+            "select",
+            "[role='button']",
+            "[role='dialog']",
+            "[aria-modal='true']",
+            "[data-pwa-avoid]",
+            "h1",
+            "h2",
+            "h3",
+            "p",
+            "li",
+            "pre",
+            "table",
+            "video",
+            "canvas",
+            "iframe",
+            ".cookie-banner",
+            ".cookie-notice",
+            ".cookie-consent",
+            ".toast",
+            ".toast-container",
+            ".search-shell",
+            ".search-box",
+            ".chat-window",
+            ".app-toolbar",
+            ".sidebar-toggle",
+            ".auth-top-right",
+            ".settings-panel.open",
+            ".sidebar.open"
+        ].join(",")))
+            .filter(element => element !== banner && !banner.contains(element))
+            .map(element => {
+                const bounds = getVisibleElementBounds(element);
+                if (!bounds) return null;
+
+                return {
+                    rect: bounds.rect,
+                    weight: getObstacleWeight(element, bounds.style)
+                };
+            })
+            .filter(Boolean);
+
+        let bestCandidate = candidates[0];
+        let bestScore = Infinity;
+
+        candidates.forEach(candidate => {
+            const score = getOverlapScore(candidate, obstacles, bannerWidth, bannerHeight);
+
+            if (score < bestScore) {
+                bestScore = score;
+                bestCandidate = candidate;
+            }
+        });
+
+        banner.dataset.position = bestCandidate.position;
+        banner.style.setProperty("--pwa-install-left", bestCandidate.left + "px");
+        banner.style.setProperty("--pwa-install-top", bestCandidate.top + "px");
+        banner.classList.add("is-visible");
+    }
+
+    function schedulePlacement() {
+        if (placementFrame || banner.hidden || !installAvailable || dismissed) return;
+
+        placementFrame = requestAnimationFrame(positionBanner);
+    }
+
+    function hideBanner() {
+        banner.classList.remove("is-visible", "is-suspended");
+
+        window.setTimeout(() => {
+            if (!banner.classList.contains("is-visible")) {
+                banner.hidden = true;
+            }
+        }, 420);
+    }
+
+    function dismissBanner() {
+        dismissed = true;
+
+        try {
+            sessionStorage.setItem(dismissedStorageKey, "true");
+        } catch {
+            dismissed = true;
+        }
+
+        hideBanner();
+    }
+
+    closeButton.addEventListener("click", dismissBanner);
+
+    neverShowAgainCheckbox.addEventListener("change", () => {
+        if (!neverShowAgainCheckbox.checked) return;
+
+        neverShowAgain = true;
+
+        try {
+            localStorage.setItem(neverShowAgainStorageKey, "true");
+        } catch {
+            // The banner is still dismissed for this session if storage is unavailable.
+        }
+
+        dismissBanner();
+    });
+
+    window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+
+        if (isInstalled() || dismissed) return;
+
+        installAvailable = true;
+        window.clearTimeout(showTimer);
+
+        showTimer = window.setTimeout(() => {
+            if (!installAvailable || dismissed || isInstalled()) return;
+
+            banner.hidden = false;
+            schedulePlacement();
+        }, 650);
+    });
+
+    window.addEventListener("appinstalled", () => {
+        installAvailable = false;
+        dismissed = true;
+        window.clearTimeout(showTimer);
+        hideBanner();
+    });
+
+    window.addEventListener("resize", schedulePlacement, { passive: true });
+    window.addEventListener("orientationchange", schedulePlacement, { passive: true });
+    window.addEventListener("scroll", schedulePlacement, { passive: true, capture: true });
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", schedulePlacement, { passive: true });
+        window.visualViewport.addEventListener("scroll", schedulePlacement, { passive: true });
+    }
+
+    if ("ResizeObserver" in window) {
+        const resizeObserver = new ResizeObserver(schedulePlacement);
+        resizeObserver.observe(document.documentElement);
+    }
+
+    const mutationObserver = new MutationObserver(mutations => {
+        const pageChanged = mutations.some(mutation => {
+            const target = mutation.target.nodeType === 1
+                ? mutation.target
+                : mutation.target.parentElement;
+
+            return target && target !== banner && !banner.contains(target);
+        });
+
+        if (pageChanged) schedulePlacement();
+    });
+
+    mutationObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden", "open", "aria-modal"],
+        childList: true,
+        subtree: true
+    });
+})();
 
 /* ============================================================
    ACTIVE NAV MARK
@@ -1639,14 +2328,14 @@ function initPinnedAppsSettings() {
   section.id = "pinnedAppsSettings";
   section.className = "pinned-apps-settings";
   section.innerHTML = `
-    <h3 style="margin-top:25px;">Pinned Apps</h3>
+    <h3>Pinned Apps</h3>
     <div class="settings-label">Menu bar location</div>
     <select id="pinnedAppsPosition" class="settings-select">
       <option value="after-apps">Under Apps</option>
       <option value="top">Top section</option>
       <option value="bottom">Bottom section</option>
     </select>
-    <div class="settings-label" style="margin-top:14px;">Pinned shortcuts</div>
+    <div class="settings-label">Pinned shortcuts</div>
     <div id="pinnedAppsList" class="pinned-apps-list"></div>
   `;
   panel.appendChild(section);
@@ -1670,30 +2359,162 @@ function initPinnedAppsSettings() {
 }
 
 
+function initZeroGSettings() {
+  const panel = document.getElementById("settingsPanel");
+  if (!panel) return;
+
+  let section = panel.querySelector("#zerogSettings");
+  if (!section) {
+    section = document.createElement("div");
+    section.id = "zerogSettings";
+    section.innerHTML = `
+      <h3 style="margin-top:25px;">360 Zero-G</h3>
+      <button type="button" class="appearance-mode-toggle zg-mode-toggle" id="zerogRow" aria-pressed="false">
+        <span class="appearance-mode-copy">
+          <strong>Enable 360 Zero-G</strong>
+          <small>Liquid glass floating over a space background</small>
+        </span>
+        <span class="appearance-mode-switch zg-sw" id="zerogTrack" aria-hidden="true"></span>
+      </button>
+      <div class="zg-sunrow">
+        <span>Sun side (light mode)</span>
+        <button type="button" class="zg-sunbtn" data-side="left">Left</button>
+        <button type="button" class="zg-sunbtn" data-side="right">Right</button>
+      </div>`;
+
+    const pinned = panel.querySelector("#pinnedAppsSettings");
+    if (pinned) panel.insertBefore(section, pinned);
+    else panel.appendChild(section);
+  }
+
+  let modeControls = panel.querySelector("#appearanceModeControls");
+  if (!modeControls) {
+    modeControls = document.createElement("div");
+    modeControls.id = "appearanceModeControls";
+    modeControls.className = "appearance-mode-controls";
+    modeControls.setAttribute("role", "group");
+    modeControls.setAttribute("aria-label", "Appearance modes");
+    section.after(modeControls);
+  } else if (modeControls.previousElementSibling !== section) {
+    section.after(modeControls);
+  }
+
+  const row = section.querySelector("#zerogRow");
+  const track = section.querySelector("#zerogTrack");
+  if (!row || !track) return;
+
+  const sync = () => {
+    const zeroG = window.ZeroG;
+    const enabled = !!(zeroG && zeroG.isOn);
+
+    track.classList.toggle("on", enabled);
+    row.setAttribute("aria-pressed", String(enabled));
+    section.classList.toggle("on", enabled);
+
+    section.querySelectorAll(".zg-sunbtn").forEach(button => {
+      const selected = !!zeroG && zeroG.sun === button.dataset.side;
+      button.classList.toggle("act", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+  };
+
+  if (row.dataset.wired !== "true") {
+    row.addEventListener("click", () => {
+      if (window.ZeroG) {
+        window.ZeroG.toggle();
+        sync();
+      }
+    });
+    row.dataset.wired = "true";
+  }
+
+  section.querySelectorAll(".zg-sunbtn").forEach(button => {
+    if (button.dataset.wired === "true") return;
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      if (window.ZeroG) {
+        window.ZeroG.setSun(button.dataset.side);
+        sync();
+      }
+    });
+    button.dataset.wired = "true";
+  });
+
+  if (!section.dataset.syncWired) {
+    document.addEventListener("zerog-change", sync);
+    section.dataset.syncWired = "true";
+  }
+
+  (function wait(attempt) {
+    if (window.ZeroG) sync();
+    else if (attempt < 80) setTimeout(() => wait(attempt + 1), 100);
+  })(0);
+}
+
+
+
 function polishSettingsPanel() {
   const panel = document.getElementById("settingsPanel");
   if (!panel) return;
 
   panel.querySelectorAll("label").forEach(label => {
-    if (label.textContent.trim().startsWith("Dark mode")) label.classList.add("settings-mode-row");
+    if (label.textContent.trim().startsWith("Dark mode")) {
+      label.classList.add("settings-mode-row");
+    }
   });
 
   if (!panel.querySelector("#settingsLegalLinks")) {
+    const hasStaticLegalLinks = !!panel.querySelector(".legal-link");
     const legal = document.createElement("details");
     legal.id = "settingsLegalLinks";
     legal.className = "settings-legal";
+
+    const legalSection = hasStaticLegalLinks ? "" : `
+      <section class="settings-legal-group" aria-label="Legal">
+        <h4>Legal</h4>
+        <div class="settings-link-list">
+          <a href="/tos"><span data-octicon="law"></span> Terms of Service</a>
+          <a href="/privacypolicy"><span data-octicon="lock"></span> Privacy Policy</a>
+        </div>
+      </section>`;
+
     legal.innerHTML = `
       <summary>Legal & More Settings</summary>
-      <div class="settings-link-list">
-        <a href="/tos"><span data-octicon="law"></span> Terms of Service</a>
-        <a href="/privacypolicy"><span data-octicon="lock"></span> Privacy Policy</a>
-      </div>
-      <summary>More Settings</summary>
-      <div class="more-settings-link-list">
-      <a href="/settings"><span data-octicon="gear"></span> Advanced Settings</a>
-      </div>
-    `;
+      <div class="settings-legal-body">
+        ${legalSection}
+        <section class="settings-legal-group" aria-label="More settings">
+          <h4>More Settings</h4>
+          <div class="settings-link-list">
+            <a href="/settings"><span data-octicon="gear"></span> Advanced Settings</a>
+          </div>
+        </section>
+      </div>`;
     panel.appendChild(legal);
+  }
+
+  let about = panel.querySelector(".about-dropdown");
+  let aboutHeading = Array.from(panel.querySelectorAll("h3")).find(heading =>
+    heading.textContent.trim().toLowerCase() === "about"
+  );
+
+  if (!about) {
+    about = document.createElement("details");
+    about.className = "about-dropdown";
+    about.innerHTML = `
+      <summary>ℹ️ What is 360?</summary>
+      <p>360 is a digital workspace with search, communication, productivity, and web tools in one place.</p>`;
+  }
+
+  if (!aboutHeading) {
+    aboutHeading = document.createElement("h3");
+    aboutHeading.textContent = "About";
+    panel.append(aboutHeading);
+  }
+
+  if (!about.isConnected) {
+    aboutHeading.after(about);
+  } else if (about.previousElementSibling !== aboutHeading) {
+    aboutHeading.after(about);
   }
 
   if (window.Octicons?.hydrate) window.Octicons.hydrate(panel);
@@ -1727,7 +2548,9 @@ function initAppsPagePinButtons() {
 }
 
 initPinnedAppsSettings();
+initZeroGSettings();
 polishSettingsPanel();
+initBackgroundSettings();
 initAppsPagePinButtons();
 
 console.log("%c360 V.3.6.2 — main.js loaded.", "color:#4ade80;font-weight:bold;font-size:14px;");

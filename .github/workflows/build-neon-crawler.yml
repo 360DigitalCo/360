@@ -1,0 +1,87 @@
+name: Bundle Neon crawler and ranker
+
+on:
+  push:
+    branches:
+      - main
+      - 'crawler-*'
+      - 'neon-crawler-migration'
+    paths:
+      - neon/crawler/source.zip.b64
+      - neon/ranker/**
+      - neon/embedder/**
+      - .github/workflows/build-neon-crawler.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Unpack crawler source
+        run: |
+          mkdir -p work
+          base64 --decode neon/crawler/source.zip.b64 > /tmp/crawler-source.zip
+          unzip -q /tmp/crawler-source.zip -d work
+          sed -i "s/retrieval.document/retrieval.passage/g" work/index.mjs
+          ! grep -q "retrieval.document" work/index.mjs
+
+      - name: Install and bundle crawler
+        working-directory: work
+        run: |
+          npm install --no-audit --no-fund
+          ./node_modules/.bin/esbuild index.mjs --bundle --platform=node --target=node24 --format=esm --banner:js="import{createRequire as ___cr}from'module';import{fileURLToPath as ___f}from'url';import{dirname as ___d}from'path';const require=___cr(import.meta.url);const __filename=___f(import.meta.url);const __dirname=___d(import.meta.url);" --outfile=dist/index.mjs
+          cd dist
+          zip -q -j ../crawler-bundle.zip index.mjs
+
+      - name: Install and bundle ranker
+        run: |
+          mkdir -p work-ranker
+          cp neon/ranker/index.mjs neon/ranker/package.json work-ranker/
+          cd work-ranker
+          npm install --no-audit --no-fund
+          ./node_modules/.bin/esbuild index.mjs --bundle --platform=node --target=node24 --format=esm --banner:js="import{createRequire as ___cr}from'module';import{fileURLToPath as ___f}from'url';import{dirname as ___d}from'path';const require=___cr(import.meta.url);const __filename=___f(import.meta.url);const __dirname=___d(import.meta.url);" --outfile=dist/index.mjs
+          cd dist
+          zip -q -j ../ranker-bundle.zip index.mjs
+
+      - name: Install and bundle embedder
+        run: |
+          mkdir -p work-embedder
+          cp neon/embedder/index.mjs neon/embedder/package.json work-embedder/
+          cd work-embedder
+          npm install --no-audit --no-fund
+          ./node_modules/.bin/esbuild index.mjs --bundle --platform=node --target=node24 --format=esm --banner:js="import{createRequire as ___cr}from'module';import{fileURLToPath as ___f}from'url';import{dirname as ___d}from'path';const require=___cr(import.meta.url);const __filename=___f(import.meta.url);const __dirname=___d(import.meta.url);" --outfile=dist/index.mjs
+          cd dist
+          zip -q -j ../embedder-bundle.zip index.mjs
+
+      - name: Export deployment bundles
+        run: |
+          base64 -w0 work/crawler-bundle.zip > work/crawler-bundle.zip.b64
+          base64 -w0 work-ranker/ranker-bundle.zip > work-ranker/ranker-bundle.zip.b64
+          base64 -w0 work-embedder/embedder-bundle.zip > work-embedder/embedder-bundle.zip.b64
+          cp work/crawler-bundle.zip.b64 neon/crawler/bundle.zip.b64
+          cp work-ranker/ranker-bundle.zip.b64 neon/ranker/bundle.zip.b64
+          cp work-embedder/embedder-bundle.zip.b64 neon/embedder/bundle.zip.b64
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add neon/crawler/bundle.zip.b64 neon/ranker/bundle.zip.b64 neon/embedder/bundle.zip.b64
+          if ! git diff --cached --quiet; then
+            git commit -m "Build Neon crawler and ranker bundles"
+            git push
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neon-crawler-and-ranker-bundles
+          path: |
+            work/crawler-bundle.zip
+            work-ranker/ranker-bundle.zip
+            work-embedder/embedder-bundle.zip
+          if-no-files-found: error

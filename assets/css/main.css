@@ -253,13 +253,13 @@ body.bold-font * {
   width: 220px;
   height: 100%;
   background: rgba(255,255,255,.95);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(8px);
   border-right: 1px solid var(--br);
   padding: 16px;
   display: flex;
   flex-direction: column;
   transform: translateX(-100%);
-  transition: transform .3s ease;
+  transition: transform .22s cubic-bezier(.2,.75,.25,1);
   z-index: 60;
   overflow-y: auto;
 }
@@ -275,7 +275,8 @@ body.dark .sidebar { background: rgba(9,9,11,.97); }
 .logo-mark {
   width: 32px; height: 32px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--a), var(--a2));
+    overflow: hidden;
+background: linear-gradient(135deg, var(--a), var(--a2));
 }
 
 .nav-list {
@@ -355,13 +356,14 @@ body.dark .sidebar-footer { color: var(--mutd); }
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: .3s;
+  transition: opacity .18s ease, visibility 0s linear .18s;
   z-index: 55;
 }
 .overlay.active {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
+  transition-delay: 0s;
 }
 
 /* ============================================================
@@ -373,11 +375,11 @@ body.dark .sidebar-footer { color: var(--mutd); }
   width: 270px;
   height: 100%;
   background: rgba(255,255,255,.97);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(8px);
   border-left: 1px solid var(--br);
   padding: 20px 16px;
   transform: translateX(100%);
-  transition: transform .3s ease;
+  transition: transform .22s cubic-bezier(.2,.75,.25,1);
   z-index: 220;
   overflow-y: auto;
 }
@@ -1809,4 +1811,804 @@ body.dark .settings-link-list a {
 .settings-link-list a:hover {
   border-color: var(--a);
   color: var(--a);
+}
+
+/* PWA install banner, matching the 4.0 install flow. */
+#pwa-install-banner {
+    position: fixed;
+    z-index: 79;
+    top: var(--pwa-install-top, 18px);
+    left: var(--pwa-install-left, 18px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(340px, calc(100vw - 24px));
+    min-height: 72px;
+    padding: 12px 34px 12px 12px;
+    overflow: hidden;
+    color: var(--txt);
+    background: rgba(255, 255, 255, .96);
+    border: 1px solid var(--br);
+    border-radius: 14px;
+    box-shadow: 0 8px 26px rgba(15, 23, 42, .14);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, 10px, 0) scale(.97);
+    transition:
+        opacity .24s ease,
+        visibility .24s ease,
+        transform .42s cubic-bezier(.2, .85, .25, 1),
+        box-shadow .22s ease;
+    will-change: transform, opacity;
+}
+
+#pwa-install-banner[hidden] {
+    display: none;
+}
+
+body.dark #pwa-install-banner {
+    color: var(--txtd);
+    background: rgba(15, 23, 42, .96);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .3);
+}
+
+#pwa-install-banner[data-position^="top"] {
+    transform: translate3d(0, -10px, 0) scale(.97);
+}
+
+#pwa-install-banner[data-position$="left"] {
+    transform: translate3d(-10px, 0, 0) scale(.97);
+}
+
+#pwa-install-banner[data-position$="right"] {
+    transform: translate3d(10px, 0, 0) scale(.97);
+}
+
+#pwa-install-banner.is-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+#pwa-install-banner.is-suspended {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+#pwa-install-banner:hover {
+    box-shadow: 0 12px 32px rgba(15, 23, 42, .2);
+}
+
+.pwa-install-banner__icon {
+    display: block;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 5px;
+    object-fit: contain;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, .14);
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+}
+
+#pwa-install-banner:hover .pwa-install-banner__icon {
+    transform: rotate(-7deg) scale(1.07);
+}
+
+.pwa-install-banner__copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.pwa-install-banner__title {
+    margin: 0 0 3px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.pwa-install-banner__description {
+    margin: 0;
+    color: var(--mut);
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.pwa-install-banner__never {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    color: var(--mut);
+    font-size: 10px;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pwa-install-banner__never input {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 13px;
+    margin: 0;
+    accent-color: var(--a);
+    cursor: pointer;
+}
+
+.pwa-install-banner__never:focus-within {
+    outline: 2px solid var(--a);
+    outline-offset: 3px;
+    border-radius: 3px;
+}
+
+body.dark .pwa-install-banner__description,
+body.dark .pwa-install-banner__never {
+    color: var(--mutd);
+}
+
+.pwa-install-banner__action {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 7px 11px;
+    color: #fff;
+    background: linear-gradient(120deg, var(--a), var(--a2));
+    border: 0;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform .2s ease, filter .2s ease;
+}
+
+.pwa-install-banner__action:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+    box-shadow: none;
+}
+
+.pwa-install-banner__action:active {
+    transform: scale(.97);
+}
+
+.pwa-install-banner__action:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+
+.pwa-install-banner__arrow {
+    display: inline-block;
+    transition: transform .2s ease;
+}
+
+#pwa-install-banner.is-visible .pwa-install-banner__arrow {
+    animation: pwa-install-arrow 1.5s 1s ease-in-out infinite;
+}
+
+.pwa-install-banner__action:hover .pwa-install-banner__arrow {
+    transform: translateX(3px);
+}
+
+.pwa-install-banner__close {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    font-size: 17px;
+    line-height: 1;
+    opacity: .5;
+    cursor: pointer;
+    transition: opacity .18s ease, background .18s ease, transform .28s ease;
+}
+
+.pwa-install-banner__close:hover {
+    opacity: 1;
+    background: rgba(148, 163, 184, .16);
+    transform: rotate(90deg);
+    box-shadow: none;
+}
+
+.pwa-install-banner__accent {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    overflow: hidden;
+    background: var(--br);
+}
+
+.pwa-install-banner__accent::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34%;
+    background: linear-gradient(120deg, var(--a), var(--a2));
+    transform: translateX(-110%);
+}
+
+#pwa-install-banner.is-visible .pwa-install-banner__accent::after {
+    animation: pwa-install-accent 1.1s .15s ease forwards;
+}
+
+#pwa-install-banner.is-visible .pwa-install-banner__icon {
+    animation: pwa-install-icon .48s .1s cubic-bezier(.2, .9, .3, 1.35) both;
+}
+
+#pwa-install-banner.is-visible .pwa-install-banner__copy {
+    animation: pwa-install-text .4s .13s ease both;
+}
+
+#pwa-install-banner.is-visible .pwa-install-banner__action {
+    animation: pwa-install-action .45s .2s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes pwa-install-accent {
+    to { transform: translateX(310%); }
+}
+
+@keyframes pwa-install-icon {
+    0% { opacity: 0; transform: scale(.55) rotate(-18deg); }
+    72% { transform: scale(1.12) rotate(4deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+@keyframes pwa-install-text {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pwa-install-action {
+    from { opacity: 0; transform: translateX(7px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes pwa-install-arrow {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(3px); }
+}
+
+@media (max-width: 600px) {
+    #pwa-install-banner {
+        width: min(320px, calc(100vw - 24px));
+        gap: 8px;
+        min-height: 68px;
+        padding: 10px 31px 10px 10px;
+    }
+
+    .pwa-install-banner__icon {
+        flex-basis: 33px;
+        width: 33px;
+        height: 33px;
+    }
+
+    .pwa-install-banner__action {
+        min-height: 30px;
+        padding: 6px 9px;
+        font-size: 10px;
+    }
+}
+
+@media (max-width: 380px) {
+    .pwa-install-banner__description {
+        display: none;
+    }
+
+    .pwa-install-banner__title {
+        font-size: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #pwa-install-banner,
+    #pwa-install-banner * {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ============================================================
+   WALLPAPER HEADING LEGIBILITY
+   ============================================================ */
+/*
+   Give only page-level headings a soft two-tone text shadow over
+   custom wallpapers and Zero-G backgrounds. This keeps the actual
+   font edges and theme text colours unchanged.
+*/
+body.has-custom-bg,
+body.zerog-mode {
+  --wallpaper-heading-shadow-light:
+    0 1px 3px rgba(0, 0, 0, 0.42),
+    0 0 7px rgba(255, 255, 255, 0.35);
+  --wallpaper-heading-shadow-dark:
+    0 1px 3px rgba(255, 255, 255, 0.22),
+    0 0 7px rgba(0, 0, 0, 0.56);
+}
+
+body.has-custom-bg:not(.dark) :is(
+  main > header h1,
+  main > header h2,
+  main > h1,
+  main > h2,
+  .page-header > .page-title,
+  .page-template__header > .page-template__title,
+  .app-template__identity > .app-template__title,
+  .fullscreen-template__identity > .fullscreen-template__title,
+  .download-page__identity > .download-page__title,
+  .desk-topbar-heading > h1,
+  .desk-topbar-heading > h2,
+  .rp-page-header > .rp-page-title
+),
+body.zerog-mode:not(.dark) :is(
+  main > header h1,
+  main > header h2,
+  main > h1,
+  main > h2,
+  .page-header > .page-title,
+  .page-template__header > .page-template__title,
+  .app-template__identity > .app-template__title,
+  .fullscreen-template__identity > .fullscreen-template__title,
+  .download-page__identity > .download-page__title,
+  .desk-topbar-heading > h1,
+  .desk-topbar-heading > h2,
+  .rp-page-header > .rp-page-title
+) {
+  text-shadow: var(--wallpaper-heading-shadow-light);
+}
+
+body.dark.has-custom-bg :is(
+  main > header h1,
+  main > header h2,
+  main > h1,
+  main > h2,
+  .page-header > .page-title,
+  .page-template__header > .page-template__title,
+  .app-template__identity > .app-template__title,
+  .fullscreen-template__identity > .fullscreen-template__title,
+  .download-page__identity > .download-page__title,
+  .desk-topbar-heading > h1,
+  .desk-topbar-heading > h2,
+  .rp-page-header > .rp-page-title
+),
+body.dark.zerog-mode :is(
+  main > header h1,
+  main > header h2,
+  main > h1,
+  main > h2,
+  .page-header > .page-title,
+  .page-template__header > .page-template__title,
+  .app-template__identity > .app-template__title,
+  .fullscreen-template__identity > .fullscreen-template__title,
+  .download-page__identity > .download-page__title,
+  .desk-topbar-heading > h1,
+  .desk-topbar-heading > h2,
+  .rp-page-header > .rp-page-title
+) {
+  text-shadow: var(--wallpaper-heading-shadow-dark);
+}
+
+/* Settings section titles also sit directly over the wallpaper. */
+body.has-custom-bg:not(.dark) .st-panel-title,
+body.zerog-mode:not(.dark) .st-panel-title {
+  text-shadow: var(--wallpaper-heading-shadow-light);
+}
+
+body.dark.has-custom-bg .st-panel-title,
+body.dark.zerog-mode .st-panel-title {
+  text-shadow: var(--wallpaper-heading-shadow-dark);
+}
+
+
+/* Background chooser button in the shared settings panel. */
+.settings-panel #bgUpload {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    border: 1px dashed var(--br);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    color: var(--mut);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.settings-panel #bgUpload::file-selector-button,
+.settings-panel #bgUpload::-webkit-file-upload-button {
+    margin-right: 10px;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--a) 32%, transparent);
+    border-radius: 8px;
+    background: linear-gradient(120deg, var(--a), var(--a2));
+    color: #050816;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter .16s ease, transform .16s ease;
+}
+
+.settings-panel #bgUpload::file-selector-button:hover,
+.settings-panel #bgUpload::-webkit-file-upload-button:hover {
+    filter: brightness(1.06);
+}
+
+.settings-panel #bgUpload:disabled {
+    cursor: progress;
+    opacity: .65;
+}
+
+/* Lower settings-panel sections, below the existing 360 ZERO-G heading. */
+.settings-panel #pinnedAppsSettings {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 15px;
+    border-color: var(--br);
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+
+body.dark .settings-panel #pinnedAppsSettings {
+    background: rgba(255, 255, 255, .045);
+    border-color: rgba(255, 255, 255, .11);
+}
+
+.settings-panel #pinnedAppsSettings h3 {
+    margin: 0;
+    padding: 0 0 9px;
+    border-bottom: 1px solid var(--br);
+    color: var(--txt);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+body.dark .settings-panel #pinnedAppsSettings h3 {
+    color: var(--txtd);
+}
+
+.settings-panel #pinnedAppsSettings .settings-label {
+    margin: 0;
+    color: var(--mut);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+body.dark .settings-panel #pinnedAppsSettings .settings-label {
+    color: var(--mutd);
+}
+
+.settings-panel #pinnedAppsSettings .settings-select {
+    min-height: 38px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border-color: var(--br);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    color: var(--txt);
+    font: inherit;
+    font-size: 12px;
+}
+
+body.dark .settings-panel #pinnedAppsSettings .settings-select {
+    background: rgba(255, 255, 255, .055);
+    color: var(--txtd);
+}
+
+.settings-panel #pinnedAppsSettings .pinned-apps-list {
+    gap: 6px;
+}
+
+.settings-panel #pinnedAppsSettings .pinned-app-toggle {
+    min-height: 40px;
+    padding: 8px 10px;
+    border-color: var(--br);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    color: var(--txt);
+    font-size: 12px;
+    transition: border-color .16s ease, background-color .16s ease;
+}
+
+body.dark .settings-panel #pinnedAppsSettings .pinned-app-toggle {
+    background: rgba(255, 255, 255, .045);
+    color: var(--txtd);
+}
+
+.settings-panel #pinnedAppsSettings .pinned-app-toggle:hover {
+    border-color: color-mix(in srgb, var(--a) 55%, var(--br));
+    background: color-mix(in srgb, var(--a) 7%, var(--bg));
+}
+
+.settings-panel #pinnedAppsSettings .pinned-app-toggle input {
+    flex: 0 0 auto;
+}
+
+.settings-panel #settingsLegalLinks {
+    display: block;
+    margin-top: 14px;
+    padding: 14px;
+    border-color: var(--br);
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+
+body.dark .settings-panel #settingsLegalLinks {
+    border-color: rgba(255, 255, 255, .11);
+    background: rgba(255, 255, 255, .045);
+}
+
+.settings-panel #settingsLegalLinks > summary {
+    min-height: 28px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--br);
+    color: var(--txt);
+    font-size: 11px;
+}
+
+body.dark .settings-panel #settingsLegalLinks > summary {
+    color: var(--txtd);
+}
+
+.settings-panel .settings-legal-body {
+    display: grid;
+    gap: 13px;
+    margin-top: 12px;
+}
+
+.settings-panel .settings-legal-group {
+    display: grid;
+    gap: 8px;
+}
+
+.settings-panel .settings-legal-group + .settings-legal-group {
+    padding-top: 12px;
+    border-top: 1px solid var(--br);
+}
+
+.settings-panel .settings-legal-group h4 {
+    color: var(--mut);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+body.dark .settings-panel .settings-legal-group h4 {
+    color: var(--mutd);
+}
+
+.settings-panel #settingsLegalLinks .settings-link-list {
+    gap: 6px;
+    margin-top: 0;
+}
+
+.settings-panel #settingsLegalLinks .settings-link-list a {
+    min-height: 38px;
+    padding: 8px 10px;
+    border-color: var(--br);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    font-size: 12px;
+    transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+
+body.dark .settings-panel #settingsLegalLinks .settings-link-list a {
+    background: rgba(255, 255, 255, .045);
+}
+
+.settings-panel #settingsLegalLinks .settings-link-list a:hover {
+    border-color: var(--a);
+    background: color-mix(in srgb, var(--a) 8%, var(--bg));
+    color: var(--a);
+}
+
+
+
+
+/* Shared appearance-mode switches live below the 360 ZERO-G section. */
+.settings-panel #appearanceModeControls {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0 4px;
+}
+
+.settings-panel #appearanceModeControls .appearance-mode-item {
+    min-width: 0;
+}
+
+.settings-panel #appearanceModeControls .appearance-mode-toggle,
+.settings-panel #zerogSettings .appearance-mode-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    min-height: 62px;
+    margin: 0;
+    padding: 11px 12px;
+    border: 1px solid var(--br);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    color: var(--txt);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .16s ease, background-color .16s ease;
+}
+
+body.dark .settings-panel #appearanceModeControls .appearance-mode-toggle,
+body.dark .settings-panel #zerogSettings .appearance-mode-toggle {
+    background: rgba(255, 255, 255, .055);
+    color: var(--txtd);
+    border-color: rgba(203, 213, 225, .18);
+}
+
+.settings-panel #appearanceModeControls .appearance-mode-toggle:hover,
+.settings-panel #zerogSettings .appearance-mode-toggle:hover {
+    border-color: color-mix(in srgb, var(--a) 55%, var(--br));
+    background: color-mix(in srgb, var(--a) 7%, var(--bg));
+}
+
+body.dark .settings-panel #appearanceModeControls .appearance-mode-toggle:hover,
+body.dark .settings-panel #zerogSettings .appearance-mode-toggle:hover {
+    background: rgba(255, 255, 255, .09);
+}
+
+.settings-panel .appearance-mode-copy {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.settings-panel .appearance-mode-copy strong {
+    color: var(--txt);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.settings-panel .appearance-mode-copy small {
+    color: var(--mut);
+    font-size: 10.5px;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+body.dark .settings-panel .appearance-mode-copy strong {
+    color: var(--txtd);
+}
+
+body.dark .settings-panel .appearance-mode-copy small {
+    color: var(--mutd);
+}
+
+.settings-panel #appearanceModeControls .appearance-mode-switch,
+.settings-panel #zerogSettings .appearance-mode-switch {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 25px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--mut) 32%, var(--br));
+    border-radius: 999px;
+    background: rgba(148, 163, 184, .28);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, .12);
+    transition: background-color .16s ease, border-color .16s ease;
+}
+
+.settings-panel #appearanceModeControls .appearance-mode-switch::before,
+.settings-panel #zerogSettings .appearance-mode-switch::before {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .28);
+    content: "";
+    transition: transform .16s ease;
+}
+
+.settings-panel #appearanceModeControls .appearance-mode-toggle[aria-pressed="true"] .appearance-mode-switch,
+.settings-panel #zerogSettings .appearance-mode-toggle[aria-pressed="true"] .appearance-mode-switch,
+.settings-panel #appearanceModeControls .appearance-mode-switch.on,
+.settings-panel #zerogSettings .appearance-mode-switch.on {
+    border-color: color-mix(in srgb, var(--a) 75%, transparent);
+    background: linear-gradient(120deg, var(--a), var(--a2));
+}
+
+.settings-panel #appearanceModeControls .appearance-mode-toggle[aria-pressed="true"] .appearance-mode-switch::before,
+.settings-panel #zerogSettings .appearance-mode-toggle[aria-pressed="true"] .appearance-mode-switch::before,
+.settings-panel #appearanceModeControls .appearance-mode-switch.on::before,
+.settings-panel #zerogSettings .appearance-mode-switch.on::before {
+    transform: translateX(19px);
+}
+
+.settings-panel #zerogSettings h3 {
+    margin: 25px 0 12px;
+}
+
+.settings-panel #zerogSettings .zg-sunrow {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin: 9px 0 2px;
+    padding: 0 2px;
+    color: var(--mut);
+    font-size: 10.5px;
+}
+
+.settings-panel #zerogSettings.on .zg-sunrow {
+    display: flex;
+}
+
+body.dark .settings-panel #zerogSettings .zg-sunrow {
+    color: var(--mutd);
+}
+
+.settings-panel #zerogSettings .zg-sunbtn {
+    min-width: 54px;
+    padding: 5px 10px;
+    border: 1px solid var(--br);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--txt);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+body.dark .settings-panel #zerogSettings .zg-sunbtn {
+    color: var(--txtd);
+}
+
+.settings-panel #zerogSettings .zg-sunbtn.act {
+    border-color: var(--a);
+    background: color-mix(in srgb, var(--a) 14%, transparent);
+    color: var(--a);
+}
+
+.settings-panel #backgroundSettings {
+    margin-top: 10px;
+}
+
+.settings-panel #backgroundSettings .settings-box {
+    display: grid;
+    gap: 8px;
+}
+
+.settings-panel #backgroundSettings .settings-input {
+    margin-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-panel #appearanceModeControls .appearance-mode-toggle,
+    .settings-panel #zerogSettings .appearance-mode-toggle,
+    .settings-panel .appearance-mode-switch,
+    .settings-panel .appearance-mode-switch::before {
+        transition: none;
+    }
 }

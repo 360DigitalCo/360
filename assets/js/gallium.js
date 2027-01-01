@@ -113,41 +113,53 @@
   document.addEventListener("click", rescanGleamTargets, { passive: true, capture: true });
 
   /* ── Build the settings toggle row ── */
+  function getModeControls(panel) {
+    let controls = panel.querySelector("#appearanceModeControls");
+    if (controls) return controls;
+
+    controls = document.createElement("div");
+    controls.id = "appearanceModeControls";
+    controls.className = "appearance-mode-controls";
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", "Appearance modes");
+
+    const zeroG = panel.querySelector("#zerogSettings");
+    const pinned = panel.querySelector("#pinnedAppsSettings");
+    if (zeroG) zeroG.after(controls);
+    else if (pinned) panel.insertBefore(controls, pinned);
+    else panel.appendChild(controls);
+
+    return controls;
+  }
+
   function injectToggle() {
     if (document.getElementById("galliumToggleRow")) return;
 
     const panel = document.getElementById("settingsPanel");
     if (!panel) return;
 
-    const heading = document.createElement("h3");
-    heading.style.marginTop = "25px";
-    heading.textContent = "360 Gallium";
+    const controls = getModeControls(panel);
+    const wrapper = document.createElement("div");
+    wrapper.id = "galliumToggleRow";
+    wrapper.className = "appearance-mode-item";
 
-    const row = document.createElement("div");
-    row.id = "galliumToggleRow";
-    row.style.cssText = "margin-top:10px;";
-    row.innerHTML = `
-      <button type="button" aria-pressed="${galliumOn}" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;background:none;border:0;padding:0;text-align:left;color:inherit;" id="galliumToggleClickTarget">
-        <div>
-          <div style="font-size:13px;font-weight:600;color:var(--txt);">Enable 360 Gallium</div>
-          <div style="font-size:11px;color:var(--mut);margin-top:2px;">
-            Deep Liquid Glass — refractive and cursor-lit
-          </div>
-        </div>
-        <div class="gallium-toggle-track${galliumOn ? " on" : ""}" id="galliumTrack"></div>
-      </button>`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = "galliumToggleClickTarget";
+    button.className = "appearance-mode-toggle";
+    button.setAttribute("aria-label", "Enable 360 Gallium");
+    button.setAttribute("aria-pressed", String(galliumOn));
+    button.innerHTML = `
+      <span class="appearance-mode-copy">
+        <strong>360 Gallium</strong>
+        <small>Liquid-glass surfaces across the interface</small>
+      </span>
+      <span id="galliumTrack" class="appearance-mode-switch gallium-toggle-track${galliumOn ? " on" : ""}" aria-hidden="true"></span>`;
 
-    const headings = panel.querySelectorAll("h3");
-    const lastH3   = headings.length ? headings[headings.length - 1] : null;
-    if (lastH3) {
-      lastH3.after(heading);
-      heading.after(row);
-    } else {
-      panel.appendChild(heading);
-      panel.appendChild(row);
-    }
-
-    row.querySelector("#galliumToggleClickTarget").addEventListener("click", toggle);
+    button.addEventListener("click", toggle);
+    wrapper.appendChild(button);
+    controls.appendChild(wrapper);
+    syncControls();
   }
 
   /* ── Toggle handler ── */
